@@ -3191,5 +3191,32 @@ showAdminTab = function(tabId) {
   addButtons();
 })();
 </script>
+<style>
+/* Books without a cover: show a dark tile with the title and "Cover coming soon" */
+.card:not(:has(.cw img)) .cw:has(.cph){display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;background:linear-gradient(160deg,#2a1b10,#1c1209);}
+.cw .cph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;}
+.cw .cph .pi{font-size:1.5rem;opacity:.9;}
+.cw .cph .cphT{color:#f3d9a4;font-size:1rem;font-weight:600;line-height:1.3;max-height:112px;overflow:hidden;unicode-bidi:plaintext;word-break:break-word;}
+.cw .cph .cphS{color:#e8b96a;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;opacity:.9;}
+</style>
+<script>
+(function(){
+  function fill(){
+    document.querySelectorAll(".card:not(:has(.cw img)) .cph").forEach(function(p){
+      if (p.dataset.f) return;
+      var card = p.closest(".card"), t = card && card.querySelector(".ct");
+      if (!t) return;
+      p.dataset.f = "1"; p.innerHTML = "";
+      var a = document.createElement("div"); a.className = "pi"; a.textContent = "\ud83d\udcda";
+      var b = document.createElement("div"); b.className = "cphT"; b.textContent = t.textContent;
+      var c = document.createElement("div"); c.className = "cphS"; c.textContent = "Cover coming soon";
+      p.appendChild(a); p.appendChild(b); p.appendChild(c);
+    });
+  }
+  var timer = null;
+  new MutationObserver(function(){ clearTimeout(timer); timer = setTimeout(fill, 120); }).observe(document.body, { childList: true, subtree: true });
+  fill();
+})();
+</script>
 </body>
 </html>

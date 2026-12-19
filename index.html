@@ -1688,7 +1688,7 @@ function deleteBook(b){
   updStats();updTabs();render();
   showToast('Book removed from library.');
 }
-function allBooks(){var del=getDeleted();return BASE.filter(function(b){return del.indexOf(bookKey(b))===-1}).concat(getCust())}
+function allBooks(){var del=getDeleted();var seen={};var base=BASE.filter(function(b){var k=bookKey(b);if(del.indexOf(k)!==-1||seen[k])return false;seen[k]=1;return true});var cust=getCust().filter(function(b){var k=bookKey(b);if(seen[k])return false;seen[k]=1;return true});return base.concat(cust)}
 
 function bookKey(b){return (b.title||'')+'|||'+(b.author||'')}
 function getStatuses(){return Object.assign({},_libState.statuses);}

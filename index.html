@@ -1844,7 +1844,7 @@ function render(){
     html+='<div class="cb'+(isHeb(b.title)?' rtl':'')+'">';
     html+='<div class="ct">'+htmlEsc(b.title)+'</div>';
     html+=(b.author?'<div class="ca">'+htmlEsc(b.author)+'</div>':'');
-    if(cover){html+='<div class="cover-source">Cover verified from <a href="'+htmlEsc(cover.url)+'" target="_blank" rel="noopener">'+htmlEsc(cover.source)+'</a></div>';}
+    if(cover){html+='<div class="cover-source">'+(/best match/.test(cover.source)?'Cover from':'Cover verified from')+' <a href="'+htmlEsc(cover.url)+'" target="_blank" rel="noopener">'+htmlEsc(cover.source)+'</a></div>';}
     html+='<div class="cf">';
     html+='<span class="badge '+(avail?'av':'iu')+'">'+(avail?'&#10003; Available':'&#128213; On loan')+'</span>';
     html+='</div>';

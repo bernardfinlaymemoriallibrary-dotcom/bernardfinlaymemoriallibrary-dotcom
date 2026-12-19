@@ -3037,5 +3037,87 @@ showAdminTab = function(tabId) {
   }catch(e){}
 })();
 </script>
-<script>/* BFML: reload loans + borrow log from Google Sheet on startup */(function(){  try{    if (typeof WEB_APP_URL === "undefined" || !WEB_APP_URL) return;    fetch(WEB_APP_URL + "?action=getKV&k=borrowLog").then(function(r){return r.json();}).then(function(j){      if (j && j.length){ try{ localStorage.setItem("bf_borrow_log", JSON.stringify(j)); }catch(e){} if(typeof renderBorrowLog==="function"){try{renderBorrowLog();}catch(e){}} }    }).catch(function(){});    fetch(WEB_APP_URL + "?action=getKV&k=loans").then(function(r){return r.json();}).then(function(j){      if (j && typeof j==="object"){ try{ localStorage.setItem("bf_loans", JSON.stringify(j)); }catch(e){} if(typeof render==="function"){try{render();}catch(e){}} }    }).catch(function(){});  }catch(e){}})();</script></body>
+<script>/* BFML: reload loans + borrow log from Google Sheet on startup */(function(){  try{    if (typeof WEB_APP_URL === "undefined" || !WEB_APP_URL) return;    fetch(WEB_APP_URL + "?action=getKV&k=borrowLog").then(function(r){return r.json();}).then(function(j){      if (j && j.length){ try{ localStorage.setItem("bf_borrow_log", JSON.stringify(j)); }catch(e){} if(typeof renderBorrowLog==="function"){try{renderBorrowLog();}catch(e){}} }    }).catch(function(){});    fetch(WEB_APP_URL + "?action=getKV&k=loans").then(function(r){return r.json();}).then(function(j){      if (j && typeof j==="object"){ try{ localStorage.setItem("bf_loans", JSON.stringify(j)); }catch(e){} if(typeof render==="function"){try{render();}catch(e){}} }    }).catch(function(){});  }catch(e){}})();</script><script>
+/* Admin cover upload: a "Cover" button on each book card (admin only). Photos are shrunk and saved to the database under customCovers so every visitor sees them. */
+(function(){
+  var COVERS = {}, loaded = false, target = null;
+  var _cfb = window.coverForBook;
+  window.coverForBook = function(b){
+    var d = COVERS[bookKey(b)];
+    if (d) return { img: d, source: "the library (own photo)", url: "#" };
+    return _cfb(b);
+  };
+  var _gal = window.sbGetAll;
+  if (typeof _gal === "function") {
+    window.sbGetAll = function(){
+      return _gal.apply(this, arguments).then(function(st){
+        if (st) { loaded = true; if (st.customCovers && typeof st.customCovers === "object") COVERS = st.customCovers; }
+        return st;
+      });
+    };
+  }
+  window.addEventListener("load", function(){
+    setTimeout(function(){
+      if (loaded || typeof sbGetAll !== "function") return;
+      sbGetAll().then(function(){ try { render(); } catch(e){} });
+    }, 2500);
+  });
+  function toast(m){ try { showToast(m); } catch(e){ alert(m); } }
+  function saveAll(mutate, okMsg){
+    return sbGetAll().then(function(st){
+      if (!st) { toast("\u26a0\ufe0f Could not reach the database. Try again."); return false; }
+      var cur = (st.customCovers && typeof st.customCovers === "object") ? st.customCovers : {};
+      mutate(cur);
+      return sbSet("customCovers", cur).then(function(ok){
+        if (!ok) { toast("\u26a0\ufe0f Could not save the cover. Are you signed in as admin?"); return false; }
+        COVERS = cur; try { render(); } catch(e){} toast(okMsg); return true;
+      });
+    });
+  }
+  var inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/*"; inp.style.display = "none"; document.body.appendChild(inp);
+  inp.addEventListener("change", function(){
+    var f = inp.files && inp.files[0], b = target; inp.value = "";
+    if (!f || !b) return;
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = function(){
+      var sc = Math.min(1, 320 / im.naturalWidth), w = Math.round(im.naturalWidth * sc), h = Math.round(im.naturalHeight * sc);
+      var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      var data = cv.toDataURL("image/jpeg", 0.8), k = bookKey(b);
+      saveAll(function(cur){ cur[k] = data; }, "\u2705 Cover saved for " + b.title);
+    };
+    im.onerror = function(){ toast("\u26a0\ufe0f Could not read that image. Try a JPG or PNG."); };
+    im.src = url;
+  });
+  document.addEventListener("click", function(e){
+    var t = e.target; if (!t || !t.closest) return;
+    var a = t.closest(".cover-source a");
+    if (a && a.getAttribute("href") === "#") { e.preventDefault(); return; }
+    var up = t.closest(".coverUp"), del = t.closest(".coverDel");
+    if (up) { target = filteredBooks[parseInt(up.dataset.idx, 10)]; if (target) inp.click(); }
+    else if (del) {
+      var b = filteredBooks[parseInt(del.dataset.idx, 10)];
+      if (b && confirm("Remove the uploaded cover photo for " + b.title + "?")) saveAll(function(cur){ delete cur[bookKey(b)]; }, "Cover photo removed");
+    }
+  });
+  function addButtons(){
+    if (typeof isAdmin !== "function" || !isAdmin()) return;
+    document.querySelectorAll(".book-actions").forEach(function(box){
+      if (box.querySelector(".coverUp")) return;
+      var r = box.querySelector(".returnBtn"); if (!r) return;
+      var b = filteredBooks[parseInt(r.dataset.idx, 10)]; if (!b) return;
+      var own = !!COVERS[bookKey(b)];
+      var up = document.createElement("button"); up.type = "button"; up.className = "bbtn coverUp"; up.dataset.idx = r.dataset.idx;
+      up.textContent = own ? "\ud83d\udcf7 Replace cover" : "\ud83d\udcf7 Cover"; box.appendChild(up);
+      if (own) { var dl = document.createElement("button"); dl.type = "button"; dl.className = "bbtn coverDel"; dl.dataset.idx = r.dataset.idx; dl.textContent = "\u2715 Remove photo"; box.appendChild(dl); }
+    });
+  }
+  var timer = null;
+  new MutationObserver(function(){ clearTimeout(timer); timer = setTimeout(addButtons, 150); }).observe(document.body, { childList: true, subtree: true });
+  addButtons();
+})();
+</script>
+</body>
 </html>

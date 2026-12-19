@@ -1885,7 +1885,7 @@ function _saveSheetState(key, data) {
 function loadLibraryState() {
   // Render immediately with the baked-in data so the page is never blank
   _libLoaded = true;
-  updStats(); updTabs(); render(); renderSaleBooks(); renderComingBooks();
+  if (!_sbReady()) { updStats(); updTabs(); render(); renderSaleBooks(); renderComingBooks(); }
 
   if (!_sbReady()) return;
 
@@ -1893,7 +1893,10 @@ function loadLibraryState() {
     if (store === null) {
       // Could NOT reach the database (offline / error). Keep showing what we have.
       // Critically, do NOT re-upload the baked-in data — that would wipe real changes.
-      console.log('[Supabase] load failed; keeping current data on screen.');
+      console.log('[Supabase] load failed; retrying.');
+      window._libRetry = (window._libRetry || 0) + 1;
+      if (window._libRetry <= 4) { setTimeout(loadLibraryState, 1500 * window._libRetry); }
+      else { updStats(); updTabs(); render(); renderSaleBooks(); renderComingBooks(); }
       return;
     }
 

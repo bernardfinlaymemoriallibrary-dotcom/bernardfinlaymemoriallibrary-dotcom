@@ -27,3 +27,109 @@
     };
   }
 })();
+
+/* Owes & credit: separate list of who owes the library money or has credit. Never touches the Cheshbon total. Stored under its own key in the database. */
+(function(){
+  var KEY='owes_credit', LS='bf_owes_credit';
+  var list=null, loaded=false, loading=false;
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function admin(){try{return typeof isAdmin==='function'&&isAdmin();}catch(e){return false;}}
+  function toast(m){try{showToast(m);}catch(e){}}
+  function cached(){try{var v=JSON.parse(localStorage.getItem(LS)||'null');return Array.isArray(v)?v:null;}catch(e){return null;}}
+  function parse(v){if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){return null;}}return Array.isArray(v)?v:null;}
+  function money(n){return '\u20AA'+(Math.round(n*100)/100).toFixed(2);}
+  function ensureBox(){
+    var b=document.getElementById('owesCreditBox');
+    if(b)return b;
+    var t=document.getElementById('cheshTotal');
+    if(!t||!t.parentNode)return null;
+    b=document.createElement('div');
+    b.id='owesCreditBox';
+    b.style.cssText='background:#fff;border:1px solid var(--warm);border-radius:var(--rs);padding:16px 20px;margin:0 0 16px';
+    b.innerHTML='<h4 style="font-family:Lato,sans-serif;font-size:.95rem;color:var(--espresso);font-weight:600;margin-bottom:4px">Owes &amp; credit</h4>'
+      +'<p class="smallnote" style="margin:0 0 10px">A separate list. It does not change the Total Collected above.</p>'
+      +'<div id="ocTotals" style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px;font-size:.85rem"></div>'
+      +'<div class="fr"><div><label class="fl">Type</label><select class="fi" id="oc-type"><option value="owes">Owes</option><option value="credit">Has credit</option></select></div>'
+      +'<div><label class="fl">Amount (\u20AA)</label><input class="fi" type="number" id="oc-amount" placeholder="0" min="0" step="0.5"></div></div>'
+      +'<label class="fl">Person</label><input class="fi" type="text" id="oc-name" placeholder="Name">'
+      +'<label class="fl">Note (optional)</label><input class="fi" type="text" id="oc-note" placeholder="e.g. for the lost book">'
+      +'<button class="sbtn gold" id="oc-add" style="max-width:200px;margin-top:12px">Add to list</button>'
+      +'<div id="ocList" style="margin-top:14px"></div>';
+    t.parentNode.insertBefore(b,t.nextSibling);
+    document.getElementById('oc-add').addEventListener('click',add);
+    document.getElementById('ocList').addEventListener('click',function(e){
+      var btn=e.target.closest?e.target.closest('[data-oc-settle]'):null;
+      if(btn)settle(btn.getAttribute('data-oc-settle'));
+    });
+    return b;
+  }
+  function draw(){
+    if(!ensureBox())return;
+    var a=(list||[]).filter(function(x){return !x.settled;});
+    var owed=0,cred=0;
+    a.forEach(function(x){if(x.type==='credit')cred+=x.amount;else owed+=x.amount;});
+    document.getElementById('ocTotals').innerHTML='<span><strong style="color:var(--red)">'+money(owed)+'</strong> owed to the library</span><span><strong style="color:var(--green)">'+money(cred)+'</strong> credit held</span>';
+    var el=document.getElementById('ocList');
+    if(!loaded&&admin()){el.innerHTML='<p class="smallnote">Loading\u2026</p>';return;}
+    if(!a.length){el.innerHTML='<p class="smallnote">Nobody on the list yet.</p>';return;}
+    a.sort(function(x,y){return (x.name||'').toLowerCase()<(y.name||'').toLowerCase()?-1:1;});
+    el.innerHTML=a.map(function(x){
+      var c=x.type==='credit';
+      return '<div class="li"><div><strong style="font-size:.84rem">'+esc(x.name)+'</strong> <span class="badge '+(c?'av':'iu')+'">'+(c?'Has credit':'Owes')+'</span>'
+        +(x.note?'<br><em style="color:var(--mid);font-size:.78rem">'+esc(x.note)+'</em>':'')
+        +'<br><span style="font-size:.7rem;color:var(--soft)">'+esc(x.date||'')+'</span></div>'
+        +'<div style="text-align:right;flex-shrink:0"><div style="font-weight:700;color:'+(c?'var(--green)':'var(--red)')+'">'+money(x.amount)+'</div>'
+        +'<button class="ib g" style="margin-top:4px" data-oc-settle="'+esc(x.id)+'">Settled</button></div></div>';
+    }).join('');
+  }
+  function save(){
+    try{localStorage.setItem(LS,JSON.stringify(list));}catch(e){}
+    if(!loaded){toast('\u26A0\uFE0F Owes & credit not loaded from the database yet \u2014 not saved. Try again in a moment.');return Promise.resolve(false);}
+    return sbSet(KEY,JSON.stringify(list)).then(function(ok){
+      if(!ok)toast('\u26A0\uFE0F Could not save owes & credit to the database.');
+      return ok;
+    });
+  }
+  function add(){
+    if(!loaded){toast('Still loading \u2014 try again in a moment.');return;}
+    var type=document.getElementById('oc-type').value;
+    var name=document.getElementById('oc-name').value.trim();
+    var amt=parseFloat(document.getElementById('oc-amount').value);
+    var note=document.getElementById('oc-note').value.trim();
+    if(!name){alert('Please enter a name.');return;}
+    if(!amt||amt<=0){alert('Please enter an amount.');return;}
+    list.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:type,name:name,amount:amt,note:note,date:new Date().toISOString().split('T')[0],settled:false});
+    document.getElementById('oc-name').value='';document.getElementById('oc-amount').value='';document.getElementById('oc-note').value='';
+    draw();save();
+  }
+  function settle(id){
+    (list||[]).forEach(function(x){if(x.id===id){x.settled=true;x.settledDate=new Date().toISOString().split('T')[0];}});
+    draw();save();
+  }
+  function load(){
+    ensureBox();
+    if(loaded||loading){draw();return;}
+    list=list||cached()||[];
+    if(!admin()){draw();return;}
+    loading=true;
+    sbGetAll().then(function(o){
+      loading=false;
+      if(o&&o._authed){
+        var p=parse(o[KEY]);
+        if(p)list=p;
+        loaded=true;
+      }
+      draw();
+    }).catch(function(){loading=false;draw();});
+  }
+  window.__owesCreditLoad=load;
+  var _rc=window.renderCheshbon;
+  if(typeof _rc==='function'){
+    window.renderCheshbon=function(){var r=_rc.apply(this,arguments);try{load();}catch(e){}return r;};
+  }
+  var _sat=window.showAdminTab;
+  if(typeof _sat==='function'){
+    window.showAdminTab=function(id){var r=_sat.apply(this,arguments);if(id==='tab-cheshbon'){try{load();}catch(e){}}return r;};
+  }
+  setTimeout(function(){try{load();}catch(e){}},1500);
+})();

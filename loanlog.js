@@ -498,3 +498,53 @@
   }
   start();
 })();
+
+
+/* Reserve wording: available books are held 24 hours; books on loan get a "we will let you know" message. */
+(function(){
+  if(window.__resWordingWired) return; window.__resWordingWired=true;
+  var GEN="Fill in your details. If the book is on the shelf we will hold it for you for 24 hours. If it is out on loan, we will let you know as soon as it is available.";
+  var HELD="This book is on the shelf right now, so we are holding it for you for 24 hours. Please collect it within 24 hours, after that it goes back on the shelf for others.";
+  var LATER="This book is out on loan right now. We will let you know as soon as it is available, and you will then have 24 hours to collect it.";
+  function findBook(){
+    var t=(document.getElementById('rtitle')||{}).value||'', a=(document.getElementById('rauthor')||{}).value||'';
+    t=t.trim(); a=a.trim(); if(!t) return null;
+    var list=allBooks(), hit=null;
+    for(var i=0;i<list.length;i++){ if(list[i].title===t && (!a || list[i].author===a)){ hit=list[i]; break; } }
+    return hit;
+  }
+  function avail(b){ try{ return b && statusOf(b)==='Available'; }catch(e){ return false; } }
+  function sub(){
+    var fc=document.getElementById('reserveFormCard'); if(!fc) return null;
+    var els=fc.querySelectorAll('p,div,span,small'); 
+    for(var i=0;i<els.length;i++){ var e=els[i]; if(e.children.length===0 && /Fill in your details/i.test(e.textContent)) return e; }
+    return null;
+  }
+  function setSub(){
+    var s=sub(); if(!s) return;
+    var b=findBook(); s.textContent = !b ? GEN : (avail(b) ? 'This book is on the shelf. Fill in your details and we will hold it for you for 24 hours.' : 'This book is out on loan. Fill in your details and we will let you know as soon as it is available.');
+  }
+  function fixConfirm(wasAvail){
+    var tries=0; (function poll(){
+      var pg=document.getElementById('page-reserve'); var hit=null;
+      if(pg){ var els=pg.querySelectorAll('p,div,span'); for(var i=0;i<els.length;i++){ var e=els[i]; if(e.children.length===0 && /When this book becomes available/i.test(e.textContent)){ hit=e; break; } } }
+      if(hit){ hit.textContent = wasAvail ? HELD : LATER; return; }
+      if(++tries<30) setTimeout(poll,200);
+    })();
+  }
+  function wrapOpen(){
+    if(typeof window.openReserve!=='function'||window.openReserve.__w) return;
+    var o=window.openReserve; window.openReserve=function(){ var r=o.apply(this,arguments); setTimeout(setSub,150); return r; }; window.openReserve.__w=1;
+  }
+  function wrapSend(){
+    if(typeof window.sendRequestEmail!=='function'||window.sendRequestEmail.__w2) return;
+    var o=window.sendRequestEmail; window.sendRequestEmail=function(){
+      var b=findBook(), was=avail(b); var r=o.apply(this,arguments); fixConfirm(was); return r;
+    }; window.sendRequestEmail.__w2=1;
+  }
+  wrapOpen(); wrapSend();
+  var n=0; var iv=setInterval(function(){ wrapOpen(); wrapSend(); if(++n>20) clearInterval(iv); },500);
+  document.addEventListener('input',function(e){ if(e.target&&(e.target.id==='rtitle'||e.target.id==='rauthor')) setSub(); });
+  document.addEventListener('click',function(e){ var el=e.target.closest?e.target.closest('[onclick*="showPage"]'):null; if(el&&/reserve/.test(el.getAttribute('onclick')||'')) setTimeout(setSub,200); });
+  setTimeout(setSub,1200);
+})();

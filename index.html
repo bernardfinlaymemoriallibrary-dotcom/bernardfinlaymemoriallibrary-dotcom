@@ -3319,6 +3319,7 @@ showAdminTab = function(tabId) {
   window.sendToBackend=function(payload){
     try{
       payload=payload||{};
+      if(['borrow','return','request','manual_reservation','member','newsletter_signup'].indexOf(payload.action)<0){ return true; }
       var k=String(payload.title||'')+'|'+String(payload.email||payload.borrowerEmail||'').toLowerCase();
       if(payload.action==='request'){ lastReq[k]=Date.now(); }
       if(payload.action==='manual_reservation' && lastReq[k] && Date.now()-lastReq[k]<8000){ return true; }

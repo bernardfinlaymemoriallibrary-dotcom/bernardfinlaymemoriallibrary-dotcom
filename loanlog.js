@@ -7,6 +7,14 @@
       fetch(HOOK, {method:'POST', mode:'no-cors', keepalive:true, headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:p.toString()}).catch(function(){});
     }catch(e){}
   }
+  function memberEmail(name){
+    try{
+      var n=String(name||'').trim().toLowerCase(); if(!n||typeof getMembers!=='function')return '';
+      var list=getMembers()||[];
+      for(var k=0;k<list.length;k++){var m=list[k]; if(m&&String(m.name||'').trim().toLowerCase()===n){var e=String(m.email||'').trim(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)?e:'';}}
+    }catch(e){}
+    return '';
+  }
   function addDays(iso, n){
     try{ var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0,10); }catch(e){ return ''; }
   }
@@ -14,7 +22,7 @@
   if (typeof _add === 'function') {
     window.addBorrowLogEntry = function(name, title, author, category, date){
       var r = _add.apply(this, arguments);
-      post({action:'borrow', member:name||'', email:'', phone:'', title:title||'', author:author||'', date_borrowed:date||'', due_date:addDays(date, 14), returned_date:''});
+      post({action:'borrow', member:name||'', email:memberEmail(name), phone:'', title:title||'', author:author||'', date_borrowed:date||'', due_date:addDays(date, 14), returned_date:''});
       return r;
     };
   }

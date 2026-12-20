@@ -3309,5 +3309,49 @@ showAdminTab = function(tabId) {
   fill();
 })();
 </script>
+<script>
+/* Library backend: Make.com webhook (replaces the old Google Apps Script and the EmailJS borrow/reminder emails) */
+(function(){
+  var HOOK='https://hook.eu1.make.com/3ool91u8hbdpmumrebvpybhwgx4btchb';
+  var lastReq={};
+  try{ window.WEB_APP_URL=HOOK; }catch(e){}
+  window.backendReady=function(){return true;};
+  window.sendToBackend=function(payload){
+    try{
+      payload=payload||{};
+      var k=String(payload.title||'')+'|'+String(payload.email||payload.borrowerEmail||'').toLowerCase();
+      if(payload.action==='request'){ lastReq[k]=Date.now(); }
+      if(payload.action==='manual_reservation' && lastReq[k] && Date.now()-lastReq[k]<8000){ return true; }
+      if(!payload.borrowerName && payload.name) payload.borrowerName=payload.name;
+      if(!payload.borrowerEmail && payload.email) payload.borrowerEmail=payload.email;
+      if(!payload.borrowerPhone && payload.phone) payload.borrowerPhone=payload.phone;
+      var fd=new FormData();
+      Object.keys(payload).forEach(function(key){
+        var v=payload[key]; if(v && typeof v==='object') v=JSON.stringify(v);
+        fd.append(key, v==null ? '' : v);
+      });
+      fetch(HOOK,{method:'POST',mode:'no-cors',body:fd}).catch(function(e){console.log(e);});
+      return true;
+    }catch(e){console.log(e);return false;}
+  };
+  ['fireBorrowEmail','checkPendingReminders','checkDueDateReminders','sendReminderEmail'].forEach(function(n){ window[n]=function(){return false;}; });
+  try{
+    if(window.emailjs && emailjs.send){
+      var realSend=emailjs.send.bind(emailjs);
+      emailjs.send=function(service,template){
+        if(template==='template_2gwrukk'||template==='template_ke0bg2i'){ return Promise.resolve({status:200,text:'handled by Make'}); }
+        return realSend.apply(null,arguments);
+      };
+    }
+  }catch(e){}
+  function hideBadge(){
+    document.querySelectorAll('div').forEach(function(d){
+      if(d.children.length===0 && /email pending/i.test(d.textContent)) d.style.display='none';
+    });
+  }
+  new MutationObserver(hideBadge).observe(document.body,{childList:true,subtree:true,characterData:true});
+  hideBadge();
+})();
+</script>
 </body>
 </html>

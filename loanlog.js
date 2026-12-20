@@ -349,3 +349,20 @@
   }
   setTimeout(hookPages,1500); setTimeout(addTab,1500);
 })();
+
+
+/* Credit footer: site created by Personal Virtual Support, with a button to the business website. */
+(function(){
+  if(window.__creditWired) return; window.__creditWired=true;
+  function init(){
+    if(document.getElementById('pvsCredit')) return;
+    var g=document.querySelector('.hstat-n.gold'); var col=g?getComputedStyle(g).color:'rgb(184,137,43)';
+    var d=document.createElement('div'); d.id='pvsCredit';
+    d.style.cssText='text-align:center;padding:26px 16px 90px;font-size:14px;color:#666;font-family:inherit';
+    var t=document.createElement('div'); t.textContent='This website was created by Personal Virtual Support'; t.style.marginBottom='10px';
+    var a=document.createElement('a'); a.href='https://personalvirtualsupport.com'; a.target='_blank'; a.rel='noopener'; a.textContent='Visit Personal Virtual Support';
+    a.style.cssText='display:inline-block;padding:10px 22px;border-radius:999px;background:'+col+';color:#fff;text-decoration:none;font-weight:700;font-size:14px';
+    d.appendChild(t); d.appendChild(a); document.body.appendChild(d);
+  }
+  if(document.body) init(); else document.addEventListener('DOMContentLoaded',init);
+})();

@@ -433,7 +433,7 @@
 /* Category box slideshow: each shelf box fades through a few real covers from that shelf. */
 (function(){
   if(window.__catPicsWired) return; window.__catPicsWired=true;
-  var map=null, busy=false, timers=[];
+  var map=null, busy=false, timers=[], dirty=false;
   function tabs(){ return [].slice.call(document.querySelectorAll('#ct .ctab')); }
   function lab(b){ return b.textContent.trim().replace(/\s*\d+$/,'').trim(); }
   function css(){
@@ -493,7 +493,7 @@
   function start(){
     var land=document.getElementById('catLanding');
     if(!land||!document.getElementById('catGrid')) return setTimeout(start,400);
-    new MutationObserver(function(){ harvest(decorate); decorate(); }).observe(land,{childList:true});
+    document.addEventListener('click',function(e){ var el=e.target&&e.target.closest?e.target.closest('button,label,[onclick]'):null; if(!el) return; var t=(el.className||'')+' '+(el.textContent||''); if(/coverDel|coverUp|Remove cover|Remove photo|Replace cover|Cover/i.test(t)) dirty=true; },true); document.addEventListener('paste',function(){ dirty=true; },true); new MutationObserver(function(){ if(dirty){ map=null; dirty=false; } window.__catHarvests=(window.__catHarvests||0)+(map?0:1); harvest(decorate); decorate(); }).observe(land,{childList:true});
     setTimeout(function(){ harvest(decorate); },800);
   }
   start();

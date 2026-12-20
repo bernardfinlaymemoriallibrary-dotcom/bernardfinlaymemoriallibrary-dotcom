@@ -538,7 +538,7 @@
   function wrapSend(){
     if(typeof window.sendRequestEmail!=='function'||window.sendRequestEmail.__w2) return;
     var o=window.sendRequestEmail; window.sendRequestEmail=function(){
-      var b=findBook(), was=avail(b); var r=o.apply(this,arguments); fixConfirm(was); return r;
+      var b=findBook(), was=avail(b); var r=o.apply(this,arguments); fixConfirm(was); if(was&&b){ setTimeout(function(){ try{ if(statusOf(b)==='Available') setBookStatus(b,'Reserved'); }catch(e){} },3000); } return r;
     }; window.sendRequestEmail.__w2=1;
   }
   wrapOpen(); wrapSend();

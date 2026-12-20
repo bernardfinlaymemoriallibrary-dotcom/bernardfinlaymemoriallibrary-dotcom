@@ -176,3 +176,77 @@
   }
   setTimeout(wire,1500);
 })();
+
+
+/* Edit text panel: lets the admin change site wording and switch the banner on/off. Saved in the store under site_text. */
+(function(){
+  if(window.__siteTextWired) return; window.__siteTextWired=true;
+  var FIELDS=[
+    {k:'fee_title',l:'Fee box - heading',s:'.hero-fee-title'},
+    {k:'fee_body',l:'Fee box - details',s:'.hero-fee-body'},
+    {k:'leilui',l:'Dedication line at the top',s:'.hero-leilui'},
+    {k:'h_reserve',l:'Reserve page - main title',s:'#page-reserve h1'},
+    {k:'h_reserve_a',l:'Reserve page - first box heading',s:'#page-reserve h3',i:0},
+    {k:'h_reserve_b',l:'Reserve page - second box heading',s:'#page-reserve h3',i:1},
+    {k:'h_coming',l:'Coming Soon page - title',s:'#page-coming h1'},
+    {k:'h_sale',l:'Books for Sale page - title',s:'#page-forsale h1'},
+    {k:'h_contact',l:'Contact page - title',s:'#page-contact h1'},
+    {k:'h_news',l:'Newsletter page - title',s:'#page-newsletter h1'},
+    {k:'h_news2',l:'Newsletter page - sub heading',s:'#page-newsletter h3'}
+  ];
+  var defaults={}, saved={};
+  function node(f){var l=document.querySelectorAll(f.s);return l[f.i||0]||null;}
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  var note=null, noteDefault='';
+  function capture(){
+    FIELDS.forEach(function(f){var n=node(f);defaults[f.k]=n?n.textContent.trim():'';});
+    note=document.getElementById('siteNote');
+    if(note){var st=note.querySelector('strong'); noteDefault=note.textContent.replace(st?st.textContent:'','').trim();}
+  }
+  function apply(){
+    FIELDS.forEach(function(f){var n=node(f);var v=saved[f.k]; if(n&&typeof v==='string'&&v.trim()) n.textContent=v.trim(); else if(n&&defaults[f.k]) n.textContent=defaults[f.k];});
+    if(note){
+      var txt=(typeof saved.banner==='string'&&saved.banner.trim())?saved.banner.trim():noteDefault;
+      note.textContent=''; var s=document.createElement('strong'); s.textContent='Please note:'; note.appendChild(s); note.appendChild(document.createTextNode(' '+txt));
+      note.style.setProperty('display',saved.banner_on===true?'block':'none','important');
+    }
+  }
+  function row(id,label,val,ph){
+    return '<div style="margin:10px 0"><label style="display:block;font-weight:600;margin-bottom:4px">'+esc(label)+'</label><textarea id="et_'+id+'" rows="2" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #ccc;border-radius:8px;font:inherit" placeholder="'+esc(ph)+'">'+esc(val)+'</textarea></div>';
+  }
+  function render(){
+    var p=document.getElementById('tab-edittext'); if(!p) return;
+    var h='<div class="asec"><h3>Edit text</h3><p class="smallnote" style="margin-bottom:10px">Change the wording on the site. Leave a box empty to keep the original wording. Press Save and it is live straight away.</p>';
+    h+='<label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:600"><input type="checkbox" id="et_banner_on"'+(saved.banner_on===true?' checked':'')+'> Show the banner at the top of the site</label>';
+    h+=row('banner','Banner text (after "Please note:")',saved.banner||'',noteDefault);
+    FIELDS.forEach(function(f){h+=row(f.k,f.l,saved[f.k]||'',defaults[f.k]);});
+    h+='<div style="display:flex;gap:10px;margin-top:14px"><button type="button" class="btn" id="et_save">Save</button><button type="button" class="btn" id="et_reset" style="opacity:.8">Reset all to original</button></div></div>';
+    p.innerHTML=h;
+    document.getElementById('et_save').onclick=function(){save(false);};
+    document.getElementById('et_reset').onclick=function(){ if(confirm('Put all the wording back to the original?')) save(true); };
+  }
+  async function save(reset){
+    var o={};
+    if(!reset){
+      o.banner_on=document.getElementById('et_banner_on').checked;
+      var b=document.getElementById('et_banner').value.trim(); if(b) o.banner=b;
+      FIELDS.forEach(function(f){var v=document.getElementById('et_'+f.k).value.trim(); if(v) o[f.k]=v;});
+    }
+    try{ await sbSet('site_text',o); saved=o; apply(); render(); if(typeof showToast==='function') showToast(reset?'Back to original':'Saved - the site is updated'); }
+    catch(e){ if(typeof showToast==='function') showToast('Could not save - try again'); }
+  }
+  function addTab(){
+    var bar=document.querySelector('.admin-tabs'); var sec=document.getElementById('adminPanelSection');
+    if(!bar||!sec||document.getElementById('tab-edittext')) return;
+    var b=document.createElement('button'); b.className='atab'; b.textContent='Edit text'; b.setAttribute('onclick',"showAdminTab('tab-edittext')"); bar.appendChild(b);
+    var p=document.createElement('div'); p.className='atab-panel'; p.id='tab-edittext'; sec.appendChild(p);
+    render();
+  }
+  async function init(){
+    if(typeof sbGetAll!=='function'){ return setTimeout(init,800); }
+    capture();
+    try{ var a=await sbGetAll(); var v=a.site_text; if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){v=null;}} saved=(v&&typeof v==='object')?v:{}; }catch(e){ saved={}; }
+    apply(); addTab();
+  }
+  setTimeout(init,1200);
+})();

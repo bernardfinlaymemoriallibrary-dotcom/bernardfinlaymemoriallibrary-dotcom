@@ -384,7 +384,7 @@
     +'#catLanding{display:none;max-width:1240px;margin:0 auto;padding:0 28px;box-sizing:border-box}#page-books.cat-home #catLanding{display:block}'
     +'#catBack{display:none;margin:10px 0 4px}#page-books:not(.cat-home) #catBack{display:block}'
     +'#catBack button{cursor:pointer;border:none;background:#2a1810;color:#f3e6cf;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700}'
-    +'#catGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:18px 0 30px}'
+    +'#catGrid{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:18px 0 30px}#catGrid .catTile{flex:1 1 140px;max-width:170px}'
     +'.catTile{cursor:pointer;border:none;border-radius:16px;padding:24px 12px;background:#2a1810;color:#f3e6cf;font-family:inherit;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.18);transition:transform .15s}'
     +'.catTile:hover{transform:translateY(-3px)}'
     +'.catTile .catI{font-size:36px;display:block;margin-bottom:8px}'

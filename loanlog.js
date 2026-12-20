@@ -381,7 +381,7 @@
     if(document.getElementById('catBoxCss')) return;
     var s=document.createElement('style'); s.id='catBoxCss';
     s.textContent='#page-books.cat-home #ct,#page-books.cat-home .results-bar,#page-books.cat-home #grid{display:none!important}'
-    +'#catLanding{display:none}#page-books.cat-home #catLanding{display:block}'
+    +'#catLanding{display:none;max-width:1240px;margin:0 auto;padding:0 28px;box-sizing:border-box}#page-books.cat-home #catLanding{display:block}'
     +'#catBack{display:none;margin:10px 0 4px}#page-books:not(.cat-home) #catBack{display:block}'
     +'#catBack button{cursor:pointer;border:none;background:#2a1810;color:#f3e6cf;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700}'
     +'#catGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:18px 0 30px}'

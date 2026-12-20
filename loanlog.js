@@ -526,9 +526,8 @@
   }
   function fixConfirm(wasAvail){
     var tries=0; (function poll(){
-      var pg=document.getElementById('page-reserve'); var hit=null;
-      if(pg){ var els=pg.querySelectorAll('p,div,span'); for(var i=0;i<els.length;i++){ var e=els[i]; if(e.children.length===0 && /When this book becomes available/i.test(e.textContent)){ hit=e; break; } } }
-      if(hit){ hit.textContent = wasAvail ? HELD : LATER; return; }
+      var pg=document.getElementById('page-reserve'); var hit=null; if(pg){ var tw=document.createTreeWalker(pg,NodeFilter.SHOW_TEXT,null); var nd; while((nd=tw.nextNode())){ if(/When this book becomes available/i.test(nd.nodeValue)){ hit=nd; break; } } }
+      if(hit){ hit.nodeValue = wasAvail ? HELD : LATER; return; }
       if(++tries<30) setTimeout(poll,200);
     })();
   }

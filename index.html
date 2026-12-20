@@ -3201,6 +3201,7 @@ showAdminTab = function(tabId) {
   var _cfb = window.coverForBook;
   window.coverForBook = function(b){
     var d = COVERS[bookKey(b)];
+    if (d === "__none__") return null;
     if (d) return { img: d, source: "the library (own photo)", url: "#" };
     return _cfb(b);
   };
@@ -3256,7 +3257,9 @@ showAdminTab = function(tabId) {
     if (up) { target = filteredBooks[parseInt(up.dataset.idx, 10)]; if (target) inp.click(); }
     else if (del) {
       var b = filteredBooks[parseInt(del.dataset.idx, 10)];
-      if (b && confirm("Remove the uploaded cover photo for " + b.title + "?")) saveAll(function(cur){ delete cur[bookKey(b)]; }, "Cover photo removed");
+      if (b && del.dataset.mode === "restore") { saveAll(function(cur){ delete cur[bookKey(b)]; }, "Cover restored"); }
+      else if (b && del.dataset.mode === "hide") { if (confirm("Remove the cover for " + b.title + "? The book will show Cover coming soon.")) saveAll(function(cur){ cur[bookKey(b)] = "__none__"; }, "Cover removed"); }
+      else if (b && confirm("Remove the uploaded cover photo for " + b.title + "?")) saveAll(function(cur){ delete cur[bookKey(b)]; }, "Cover photo removed");
     }
   });
   function addButtons(){
@@ -3265,10 +3268,11 @@ showAdminTab = function(tabId) {
       if (box.querySelector(".coverUp")) return;
       var r = box.querySelector(".returnBtn"); if (!r) return;
       var b = filteredBooks[parseInt(r.dataset.idx, 10)]; if (!b) return;
-      var own = !!COVERS[bookKey(b)];
+      var cv0 = COVERS[bookKey(b)], hid = (cv0 === "__none__"), own = !!cv0 && !hid;
       var up = document.createElement("button"); up.type = "button"; up.className = "bbtn coverUp"; up.dataset.idx = r.dataset.idx;
       up.textContent = own ? "\ud83d\udcf7 Replace cover" : "\ud83d\udcf7 Cover"; box.appendChild(up);
       if (own) { var dl = document.createElement("button"); dl.type = "button"; dl.className = "bbtn coverDel"; dl.dataset.idx = r.dataset.idx; dl.textContent = "\u2715 Remove photo"; box.appendChild(dl); }
+      if (!own && (hid || _cfb(b))) { var rm = document.createElement("button"); rm.type = "button"; rm.className = "bbtn coverDel"; rm.dataset.idx = r.dataset.idx; rm.dataset.mode = hid ? "restore" : "hide"; rm.textContent = hid ? "\u21a9 Restore cover" : "\u274c Remove cover"; box.appendChild(rm); }
     });
   }
   var timer = null;

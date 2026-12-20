@@ -303,7 +303,7 @@
     }catch(e){}
   }
   document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'&&timer){ clearTimeout(timer); flush(); } });
-  function hookPages(){
+  window.__bfBump=bump; function hookPages(){
     if(typeof showPage!=='function'){ return setTimeout(hookPages,800); }
     var o=window.showPage;
     window.showPage=function(n){ try{ if(n!=='admin') bump('pv',String(n)); }catch(e){} return o.apply(this,arguments); };
@@ -365,4 +365,66 @@
     var lg=document.createElement('a'); lg.href='https://personalvirtualsupport.com'; lg.target='_blank'; lg.rel='noopener'; var im=document.createElement('img'); im.src='https://personalvirtualsupport.com/personal_virtual_support_logo_light.svg'; im.alt='Personal Virtual Support'; im.style.cssText='height:40px;width:auto;display:block'; lg.appendChild(im); d.appendChild(lg); d.appendChild(t); d.appendChild(a); document.body.appendChild(d); document.body.style.paddingBottom='100px';
   }
   if(document.body) init(); else document.addEventListener('DOMContentLoaded',init);
+})();
+
+
+/* Category boxes: the Books page opens on clickable shelf boxes (Just Arrived, Fiction, ...) instead of the full book list. */
+(function(){
+  if(window.__catBoxesWired) return; window.__catBoxesWired=true;
+  var ICONS={'Just Arrived':'✨','Fiction':'📖','Biographies':'👤','Non-Fiction':'💡','Holocaust':'🕯️','True Short Stories':'📜','Children & Teens':'🧸','עברית':'📚'};
+  var SHOW={'עברית':'עברית · Hebrew'};
+  var home=true, page=null, land=null, back=null;
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function tabs(){ return [].slice.call(document.querySelectorAll('#ct .ctab')); }
+  function parse(b){ var t=b.textContent.trim(); var m=t.match(/^(.*?)\s*(\d+)$/); return m?{label:m[1].trim(),count:m[2]}:{label:t,count:''}; }
+  function css(){
+    if(document.getElementById('catBoxCss')) return;
+    var s=document.createElement('style'); s.id='catBoxCss';
+    s.textContent='#page-books.cat-home #ct,#page-books.cat-home .results-bar,#page-books.cat-home #grid{display:none!important}'
+    +'#catLanding{display:none}#page-books.cat-home #catLanding{display:block}'
+    +'#catBack{display:none;margin:10px 0 4px}#page-books:not(.cat-home) #catBack{display:block}'
+    +'#catBack button{cursor:pointer;border:none;background:#2a1810;color:#f3e6cf;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700}'
+    +'#catGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:18px 0 30px}'
+    +'.catTile{cursor:pointer;border:none;border-radius:16px;padding:24px 12px;background:#2a1810;color:#f3e6cf;font-family:inherit;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.18);transition:transform .15s}'
+    +'.catTile:hover{transform:translateY(-3px)}'
+    +'.catTile .ci{font-size:36px;display:block;margin-bottom:8px}'
+    +'.catTile .cn{font-size:18px;font-weight:700;display:block}'
+    +'.catTile .cc{font-size:13px;opacity:.85;display:block;margin-top:4px}'
+    +'.catTile.gold{background:#e9b24d;color:#2a1810}';
+    document.head.appendChild(s);
+  }
+  function build(){
+    var ts=tabs(); if(!ts.length||!land) return false;
+    var items=ts.map(parse), allc='';
+    var list=[]; items.forEach(function(p){ if(/^All$/i.test(p.label)) allc=p.count; else list.push(p); });
+    list.sort(function(a,b){ return (b.label==='Just Arrived')-(a.label==='Just Arrived'); });
+    var h='<h2 style="margin:18px 0 4px;font-size:24px">Browse the library</h2><p style="margin:0 0 6px;opacity:.8">Pick a shelf to start looking, or search above.</p><div id="catGrid">';
+    list.forEach(function(p){ h+='<button type="button" class="catTile'+(p.label==='Just Arrived'?' gold':'')+'" data-cat="'+esc(p.label)+'"><span class="ci">'+(ICONS[p.label]||'📚')+'</span><span class="cn">'+esc(SHOW[p.label]||p.label)+'</span><span class="cc">'+p.count+' books</span></button>'; });
+    h+='<button type="button" class="catTile" data-cat="__all"><span class="ci">🗂️</span><span class="cn">All books</span><span class="cc">'+allc+' books</span></button></div>';
+    land.innerHTML=h; return true;
+  }
+  function go(cat){
+    home=false; page.classList.remove('cat-home');
+    var target=null; tabs().forEach(function(b){ var p=parse(b); if((cat==='__all'&&/^All$/i.test(p.label))||p.label===cat) target=b; });
+    if(target) target.click();
+    try{ if(window.__bfBump) window.__bfBump('c','Shelf opened: '+(cat==='__all'?'All books':cat)); }catch(e){}
+  }
+  function goHome(){
+    home=true; page.classList.add('cat-home');
+    var sb=document.getElementById('sb'); if(sb&&sb.value){ sb.value=''; sb.dispatchEvent(new Event('input',{bubbles:true})); }
+    build(); window.scrollTo({top:0});
+  }
+  function init(){
+    page=document.getElementById('page-books'); var tb=page&&page.querySelector('.toolbar'), ct=document.getElementById('ct');
+    if(!page||!tb||!ct) return setTimeout(init,300);
+    css(); page.classList.add('cat-home');
+    land=document.createElement('div'); land.id='catLanding'; tb.parentNode.insertBefore(land,tb.nextSibling);
+    back=document.createElement('div'); back.id='catBack'; back.innerHTML='<button type="button">← All categories</button>'; page.insertBefore(back,ct);
+    back.querySelector('button').onclick=goHome;
+    land.addEventListener('click',function(e){ var t=e.target.closest?e.target.closest('.catTile'):null; if(t) go(t.getAttribute('data-cat')); });
+    var sb=document.getElementById('sb'); if(sb) sb.addEventListener('input',function(){ if(home&&sb.value.trim()) go('__all'); });
+    document.addEventListener('click',function(e){ var el=e.target.closest?e.target.closest('[onclick]'):null; if(el&&/showPage\('books'\)/.test(el.getAttribute('onclick')||'')&&!home&&page.classList.contains('active')) goHome(); });
+    (function wait(){ if(!build()) setTimeout(wait,400); })();
+  }
+  init();
 })();

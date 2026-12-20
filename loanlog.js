@@ -258,7 +258,7 @@
   function init(){
     var g=document.querySelector('.hstat-n.gold'); var col=g?getComputedStyle(g).color:'rgb(184,137,43)';
     var b=document.createElement('button'); b.type='button'; b.id='toTopBtn'; b.setAttribute('aria-label','Back to top'); b.textContent='\u2191';
-    b.style.cssText='position:fixed;right:16px;bottom:18px;width:46px;height:46px;border-radius:50%;border:none;background:'+col+';color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:900;display:none;align-items:center;justify-content:center;padding:0';
+    b.style.cssText='position:fixed;right:16px;bottom:112px;width:46px;height:46px;border-radius:50%;border:none;background:'+col+';color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:900;display:none;align-items:center;justify-content:center;padding:0';
     b.onclick=function(){window.scrollTo({top:0,behavior:'smooth'});};
     document.body.appendChild(b);
     function chk(){ b.style.display=(window.pageYOffset>400)?'flex':'none'; }
@@ -358,11 +358,11 @@
     if(document.getElementById('pvsCredit')) return;
     var g=document.querySelector('.hstat-n.gold'); var col=g?getComputedStyle(g).color:'rgb(184,137,43)';
     var d=document.createElement('div'); d.id='pvsCredit';
-    d.style.cssText='text-align:center;padding:34px 16px 100px;margin-top:30px;background:#2a1810;color:#f3e6cf;font-family:inherit;border-top:4px solid '+col;
-    var t=document.createElement('div'); t.textContent='This website was created by Personal Virtual Support'; t.style.cssText='margin-bottom:14px;font-size:19px;font-weight:700;line-height:1.35';
+    d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:950;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;padding:8px 12px;background:#2a1810;color:#f3e6cf;font-family:inherit;border-top:3px solid '+col+';box-shadow:0 -3px 12px rgba(0,0,0,.25)';
+    var t=document.createElement('div'); t.textContent='This website was created by Personal Virtual Support'; var q=document.createElement('div'); q.textContent='Need a website or a virtual assistant?'; q.style.cssText='font-weight:400;font-size:13px;opacity:.9;margin-top:2px'; t.appendChild(q); t.style.cssText='font-size:14px;font-weight:700;line-height:1.3;text-align:center';
     var a=document.createElement('a'); a.href='https://personalvirtualsupport.com'; a.target='_blank'; a.rel='noopener'; a.textContent='Visit Personal Virtual Support';
-    a.style.cssText='display:inline-block;padding:14px 30px;border-radius:999px;background:'+col+';color:#2a1810;text-decoration:none;font-weight:800;font-size:17px;box-shadow:0 3px 10px rgba(0,0,0,.35)';
-    d.appendChild(t); d.appendChild(a); document.body.appendChild(d);
+    a.style.cssText='display:inline-block;padding:7px 18px;border-radius:999px;background:'+col+';color:#2a1810;text-decoration:none;font-weight:800;font-size:14px';
+    d.appendChild(t); d.appendChild(a); document.body.appendChild(d); document.body.style.paddingBottom='100px';
   }
   if(document.body) init(); else document.addEventListener('DOMContentLoaded',init);
 })();

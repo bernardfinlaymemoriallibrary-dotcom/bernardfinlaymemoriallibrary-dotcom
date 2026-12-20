@@ -387,9 +387,9 @@
     +'#catGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:18px 0 30px}'
     +'.catTile{cursor:pointer;border:none;border-radius:16px;padding:24px 12px;background:#2a1810;color:#f3e6cf;font-family:inherit;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.18);transition:transform .15s}'
     +'.catTile:hover{transform:translateY(-3px)}'
-    +'.catTile .ci{font-size:36px;display:block;margin-bottom:8px}'
-    +'.catTile .cn{font-size:18px;font-weight:700;display:block}'
-    +'.catTile .cc{font-size:13px;opacity:.85;display:block;margin-top:4px}'
+    +'.catTile .catI{font-size:36px;display:block;margin-bottom:8px}'
+    +'.catTile .catN{font-size:18px;font-weight:700;display:block}'
+    +'.catTile .catC{font-size:13px;opacity:.85;display:block;margin-top:4px}'
     +'.catTile.gold{background:#e9b24d;color:#2a1810}';
     document.head.appendChild(s);
   }
@@ -399,8 +399,8 @@
     var list=[]; items.forEach(function(p){ if(/^All$/i.test(p.label)) allc=p.count; else list.push(p); });
     list.sort(function(a,b){ return (b.label==='Just Arrived')-(a.label==='Just Arrived'); });
     var h='<h2 style="margin:18px 0 4px;font-size:24px">Browse the library</h2><p style="margin:0 0 6px;opacity:.8">Pick a shelf to start looking, or search above.</p><div id="catGrid">';
-    list.forEach(function(p){ h+='<button type="button" class="catTile'+(p.label==='Just Arrived'?' gold':'')+'" data-cat="'+esc(p.label)+'"><span class="ci">'+(ICONS[p.label]||'📚')+'</span><span class="cn">'+esc(SHOW[p.label]||p.label)+'</span><span class="cc">'+p.count+' books</span></button>'; });
-    h+='<button type="button" class="catTile" data-cat="__all"><span class="ci">🗂️</span><span class="cn">All books</span><span class="cc">'+allc+' books</span></button></div>';
+    list.forEach(function(p){ h+='<button type="button" class="catTile'+(p.label==='Just Arrived'?' gold':'')+'" data-cat="'+esc(p.label)+'"><span class="catI">'+(ICONS[p.label]||'📚')+'</span><span class="catN">'+esc(SHOW[p.label]||p.label)+'</span><span class="catC">'+p.count+' books</span></button>'; });
+    h+='<button type="button" class="catTile" data-cat="__all"><span class="catI">🗂️</span><span class="catN">All books</span><span class="catC">'+allc+' books</span></button></div>';
     land.innerHTML=h; return true;
   }
   function go(cat){

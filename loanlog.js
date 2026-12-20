@@ -527,7 +527,7 @@
   function fixConfirm(wasAvail){
     var tries=0; (function poll(){
       var pg=document.getElementById('page-reserve'); var hit=null; if(pg){ var tw=document.createTreeWalker(pg,NodeFilter.SHOW_TEXT,null); var nd; while((nd=tw.nextNode())){ if(/When this book becomes available/i.test(nd.nodeValue)){ hit=nd; break; } } }
-      if(hit){ hit.nodeValue = wasAvail ? HELD : LATER; return; }
+      if(hit){ hit.nodeValue = wasAvail ? HELD : LATER; while(hit.nextSibling){ hit.parentNode.removeChild(hit.nextSibling); } return; }
       if(++tries<30) setTimeout(poll,200);
     })();
   }

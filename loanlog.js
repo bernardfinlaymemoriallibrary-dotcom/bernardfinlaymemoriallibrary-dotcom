@@ -358,10 +358,10 @@
     if(document.getElementById('pvsCredit')) return;
     var g=document.querySelector('.hstat-n.gold'); var col=g?getComputedStyle(g).color:'rgb(184,137,43)';
     var d=document.createElement('div'); d.id='pvsCredit';
-    d.style.cssText='text-align:center;padding:26px 16px 90px;font-size:14px;color:#666;font-family:inherit';
-    var t=document.createElement('div'); t.textContent='This website was created by Personal Virtual Support'; t.style.marginBottom='10px';
+    d.style.cssText='text-align:center;padding:34px 16px 100px;margin-top:30px;background:#2a1810;color:#f3e6cf;font-family:inherit;border-top:4px solid '+col;
+    var t=document.createElement('div'); t.textContent='This website was created by Personal Virtual Support'; t.style.cssText='margin-bottom:14px;font-size:19px;font-weight:700;line-height:1.35';
     var a=document.createElement('a'); a.href='https://personalvirtualsupport.com'; a.target='_blank'; a.rel='noopener'; a.textContent='Visit Personal Virtual Support';
-    a.style.cssText='display:inline-block;padding:10px 22px;border-radius:999px;background:'+col+';color:#fff;text-decoration:none;font-weight:700;font-size:14px';
+    a.style.cssText='display:inline-block;padding:14px 30px;border-radius:999px;background:'+col+';color:#2a1810;text-decoration:none;font-weight:800;font-size:17px;box-shadow:0 3px 10px rgba(0,0,0,.35)';
     d.appendChild(t); d.appendChild(a); document.body.appendChild(d);
   }
   if(document.body) init(); else document.addEventListener('DOMContentLoaded',init);

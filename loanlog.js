@@ -250,3 +250,19 @@
   }
   setTimeout(init,1200);
 })();
+
+
+/* Back-to-top button: appears after scrolling down. */
+(function(){
+  if(window.__toTopWired) return; window.__toTopWired=true;
+  function init(){
+    var g=document.querySelector('.hstat-n.gold'); var col=g?getComputedStyle(g).color:'rgb(184,137,43)';
+    var b=document.createElement('button'); b.type='button'; b.id='toTopBtn'; b.setAttribute('aria-label','Back to top'); b.textContent='\u2191';
+    b.style.cssText='position:fixed;right:16px;bottom:18px;width:46px;height:46px;border-radius:50%;border:none;background:'+col+';color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:900;display:none;align-items:center;justify-content:center;padding:0';
+    b.onclick=function(){window.scrollTo({top:0,behavior:'smooth'});};
+    document.body.appendChild(b);
+    function chk(){ b.style.display=(window.pageYOffset>400)?'flex':'none'; }
+    window.addEventListener('scroll',chk,{passive:true}); chk();
+  }
+  if(document.body) init(); else document.addEventListener('DOMContentLoaded',init);
+})();

@@ -547,3 +547,5 @@
   document.addEventListener('click',function(e){ var el=e.target.closest?e.target.closest('[onclick*="showPage"]'):null; if(el&&/reserve/.test(el.getAttribute('onclick')||'')) setTimeout(setSub,200); });
   setTimeout(setSub,1200);
 })();
+/* Phone fixes (20 Dec 2026): menu wraps so every button shows, slimmer "created by" bar, back-to-top sits above the bar. Phone widths only. */
+(function(){ try{ var s=document.createElement("style"); s.textContent="@media (max-width:600px){.nav-inner{flex-wrap:wrap !important;overflow-x:visible !important;justify-content:center !important}.nav-btn{flex:0 0 auto !important;padding:7px 5px !important;font-size:12px !important;gap:3px !important}#pvsCredit{padding:5px 10px !important;gap:4px 10px !important}#pvsCredit>div{order:0 !important;flex:1 1 100% !important;font-size:11.5px !important}#pvsCredit>div>div{display:none !important}#pvsCredit>a:first-child{order:1 !important}#pvsCredit>a:first-child img{height:26px !important}#pvsCredit>a:last-child{order:2 !important;padding:5px 14px !important;font-size:12.5px !important}#toTopBtn{bottom:84px !important}}"; document.head.appendChild(s); }catch(e){} })();

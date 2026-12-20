@@ -3319,7 +3319,7 @@ showAdminTab = function(tabId) {
   window.sendToBackend=function(payload){
     try{
       payload=payload||{};
-      if(['borrow','return','request','manual_reservation','member','newsletter_signup'].indexOf(payload.action)<0){ return true; }
+      if(['borrow','return','request','manual_reservation','reservation','reservation_cleared','member','newsletter_signup'].indexOf(payload.action)<0){ return true; }
       var k=String(payload.title||'')+'|'+String(payload.email||payload.borrowerEmail||'').toLowerCase();
       if(payload.action==='request'){ lastReq[k]=Date.now(); }
       if(payload.action==='manual_reservation' && lastReq[k] && Date.now()-lastReq[k]<8000){ return true; }
@@ -3352,6 +3352,171 @@ showAdminTab = function(tabId) {
   }
   new MutationObserver(hideBadge).observe(document.body,{childList:true,subtree:true,characterData:true});
   hideBadge();
+})();
+</script>
+<script>
+/* Library features: reservations, sorting, author list, paste-a-cover */
+(function(){
+  if(window.__libFeat) return; window.__libFeat=true;
+  var SORT='author', RES={};
+  try{ RES=JSON.parse(localStorage.getItem('bf_res')||'{}')||{}; }catch(e){ RES={}; }
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function sur(n){ var p=(n||'').trim().split(' '); return p[p.length-1].toLowerCase(); }
+  function tst(m){ try{ showToast(m); }catch(e){ alert(m); } }
+  function admin(){ try{ return isAdmin(); }catch(e){ return false; } }
+
+  /* ---- sorting ---- */
+  window.__libCmp=function(a,b){
+    if(SORT==='title') return (a.title||'').localeCompare(b.title||'','en',{sensitivity:'base'});
+    var aa=sur(a.author)||'zzz', ba=sur(b.author)||'zzz';
+    if(aa<ba) return -1; if(aa>ba) return 1;
+    return (a.title||'').localeCompare(b.title||'','en',{sensitivity:'base'});
+  };
+  try{
+    var src=render.toString();
+    var re=/filteredBooks\.sort\(function\(a,b\)\{function sur[\s\S]*?return aa<ba\?-1:aa>ba\?1:0;\}\);/;
+    if(re.test(src)){ window.render=(new Function('return '+src.replace(re,'filteredBooks.sort(window.__libCmp);')))(); }
+  }catch(e){ console.log(e); }
+  var _r=window.render;
+  window.render=function(){ _r.apply(this,arguments); try{ decorate(); }catch(e){ console.log(e); } };
+
+  /* ---- keep reservation details when the site loads its data ---- */
+  var _gal=window.sbGetAll;
+  if(typeof _gal==='function'){
+    window.sbGetAll=function(){ return _gal.apply(this,arguments).then(function(st){
+      if(st && st.bf_reservations && typeof st.bf_reservations==='object'){ RES=st.bf_reservations; try{ localStorage.setItem('bf_res',JSON.stringify(RES)); }catch(e){} }
+      return st; }); };
+  }
+  function saveRes(){
+    try{ localStorage.setItem('bf_res',JSON.stringify(RES)); }catch(e){}
+    return sbSet('bf_reservations',RES).then(function(ok){ if(!ok) tst('\u26a0\ufe0f Could not save the reservation. Are you signed in as admin?'); return ok; });
+  }
+
+  /* ---- styles ---- */
+  var st=document.createElement('style');
+  st.textContent='.libTools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 14px;font-size:.9rem}.libTools select,.libTools button{padding:8px 12px;border:1px solid #d9cbb8;border-radius:8px;background:#fff;font:inherit;cursor:pointer;color:inherit}.libTools .libHint{font-size:.78rem;opacity:.7}.libModal{position:fixed;inset:0;background:rgba(28,18,9,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px}.libBox{background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:22px;position:relative;box-shadow:0 10px 40px rgba(0,0,0,.3)}.libBox h3{margin:0 0 12px}.libX{position:absolute;top:8px;right:12px;border:0;background:none;font-size:1.6rem;cursor:pointer}.libLet{font-weight:700;margin:14px 0 6px;color:#7b1c3b;border-bottom:1px solid #eee}.libAu{display:inline-block;margin:3px 6px 3px 0;padding:6px 10px;border:1px solid #d9cbb8;border-radius:16px;background:#faf6f0;cursor:pointer;font:inherit;font-size:.85rem}.libAu span{opacity:.6;margin-left:4px}.libBox label{display:block;margin:10px 0 4px;font-weight:600;font-size:.85rem}.libBox input{width:100%;padding:9px;border:1px solid #d9cbb8;border-radius:8px;font:inherit;box-sizing:border-box}.libBox .libGo{margin-top:16px;padding:10px 18px;border:0;border-radius:8px;background:#7b1c3b;color:#fff;font:inherit;cursor:pointer}.libRow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee;flex-wrap:wrap}.libRow small{display:block;opacity:.7}.libRow button{padding:5px 10px;border:1px solid #d9cbb8;border-radius:6px;background:#faf6f0;cursor:pointer;font:inherit;font-size:.8rem}';
+  document.head.appendChild(st);
+  function modal(html){
+    var o=document.querySelector('.libModal'); if(o) o.remove();
+    var d=document.createElement('div'); d.className='libModal';
+    d.innerHTML='<div class="libBox"><button class="libX" type="button">\u00d7</button>'+html+'</div>';
+    d.addEventListener('click',function(e){ if(e.target===d||(e.target.classList&&e.target.classList.contains('libX'))) d.remove(); });
+    document.body.appendChild(d); return d;
+  }
+
+  /* ---- sort + author index bar ---- */
+  function addBar(){
+    if(document.getElementById('libTools')) return;
+    var w=document.querySelector('.search-wrap'); if(!w||!w.parentNode) return;
+    var bar=document.createElement('div'); bar.id='libTools'; bar.className='libTools';
+    bar.innerHTML='<label>Sort by <select id="sortSel"><option value="author">Author (A\u2013Z)</option><option value="title">Title (A\u2013Z)</option></select></label><button type="button" id="authBtn">\ud83d\udcd6 Browse by author</button><button type="button" id="resListBtn" style="display:none"></button><span class="libHint" id="libHint" style="display:none">Tip: hover over a book and press Ctrl+V to paste a cover picture.</span>';
+    w.parentNode.insertBefore(bar,w.nextSibling);
+    document.getElementById('sortSel').addEventListener('change',function(){ SORT=this.value; render(); });
+    document.getElementById('authBtn').addEventListener('click',openAuthors);
+    document.getElementById('resListBtn').addEventListener('click',openResList);
+  }
+  function openAuthors(){
+    var m={}; allBooks().forEach(function(b){ var a=(b.author||'').trim(); if(a) m[a]=(m[a]||0)+1; });
+    var names=Object.keys(m).sort(function(x,y){ var a=sur(x),b=sur(y); return a<b?-1:a>b?1:0; });
+    var html='<h3>Browse by author</h3><button type="button" class="libAu" data-a="">Show all books</button>', last='';
+    names.forEach(function(n){ var L=(sur(n).charAt(0)||'#').toUpperCase(); if(L!==last){ html+='<div class="libLet">'+esc(L)+'</div>'; last=L; } html+='<button type="button" class="libAu" data-a="'+esc(n)+'">'+esc(n)+'<span>'+m[n]+'</span></button>'; });
+    var d=modal(html);
+    d.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('.libAu'); if(!b) return; document.getElementById('sb').value=b.getAttribute('data-a'); d.remove(); render(); window.scrollTo({top:0,behavior:'smooth'}); });
+  }
+
+  /* ---- reservations ---- */
+  function decorate(){
+    addBar();
+    var a=admin();
+    var h=document.getElementById('libHint'); if(h) h.style.display=a?'inline':'none';
+    var n=Object.keys(RES).filter(function(k){ return RES[k]; }).length;
+    var rb=document.getElementById('resListBtn'); if(rb){ rb.style.display=a?'inline-block':'none'; rb.textContent='\ud83d\udd16 Reserve list ('+n+')'; }
+    document.querySelectorAll('.book-actions').forEach(function(box){
+      if(box.getAttribute('data-rf')) return; box.setAttribute('data-rf','1');
+      var any=box.querySelector('[data-idx]'); if(!any) return;
+      var idx=parseInt(any.getAttribute('data-idx'),10), b=filteredBooks[idx]; if(!b) return;
+      var s=statusOf(b), key=bookKey(b), card=box.closest('.card'), badge=card&&card.querySelector('.badge');
+      function add(cls,txt){ var x=document.createElement('button'); x.type='button'; x.className='bbtn '+cls; x.setAttribute('data-idx',idx); x.textContent=txt; box.appendChild(x); }
+      if(s==='Reserved'){
+        var r=RES[key];
+        if(badge){ badge.className='badge iu'; badge.textContent='\ud83d\udd16 Reserved'+(a&&r?' for '+r.name+(r.pickup?' ('+r.pickup+')':''):''); }
+        var pub=box.querySelector('.reserveBtn'); if(pub) pub.remove();
+        if(a){ add('resGo','Picked up \u2192 Borrow'); add('resClear','Clear reservation'); }
+      } else if(s==='Available'){
+        add('resPub','Reserve');
+        if(a) add('resSet','Hold for\u2026');
+      }
+    });
+  }
+  function reserveForm(b){
+    var d=modal('<h3>Reserve \u201c'+esc(b.title)+'\u201d</h3><label>Reserved for (name)</label><input id="rvName"><label>Pickup day (optional)</label><input id="rvDay" placeholder="e.g. tomorrow, Monday"><button type="button" class="libGo" id="rvSave">Save reservation</button>');
+    d.querySelector('#rvName').focus();
+    d.querySelector('#rvSave').addEventListener('click',function(){
+      var name=d.querySelector('#rvName').value.trim(), day=d.querySelector('#rvDay').value.trim();
+      if(!name){ tst('Please enter a name'); return; }
+      var key=bookKey(b); RES[key]={name:name,pickup:day,title:b.title,author:b.author||'',date:new Date().toISOString().slice(0,10)};
+      setBookStatus(b,'Reserved');
+      saveRes().then(function(){
+        try{ sendToBackend({action:'reservation',title:b.title,author:b.author||'',borrowerName:name,notes:'Reserved for '+name+(day?' - pickup '+day:'')}); }catch(e){}
+      });
+      d.remove(); render(); tst('\ud83d\udd16 Reserved for '+name);
+    });
+  }
+  function clearRes(b,thenBorrow){
+    var key=bookKey(b), r=RES[key]; delete RES[key]; setBookStatus(b,'Available'); saveRes();
+    try{ sendToBackend({action:'reservation_cleared',title:b.title,author:b.author||'',borrowerName:r?r.name:'',notes:thenBorrow?'Picked up':'Reservation cleared'}); }catch(e){}
+    render();
+    if(thenBorrow){ var i=filteredBooks.indexOf(b); if(i>=0) openBorrow(i); }
+  }
+  function openResList(){
+    var keys=Object.keys(RES).filter(function(k){ return RES[k]; }), html='<h3>Reserve list</h3>';
+    if(!keys.length) html+='<p>No books are reserved right now.</p>';
+    keys.forEach(function(k){ var r=RES[k]; html+='<div class="libRow"><div><b>'+esc(r.title)+'</b><small>'+esc(r.author)+'</small><small>For '+esc(r.name)+(r.pickup?' \u2013 pickup '+esc(r.pickup):'')+' (reserved '+esc(r.date)+')</small></div><button type="button" data-k="'+esc(k)+'">Clear</button></div>'; });
+    var d=modal(html);
+    d.addEventListener('click',function(e){ var k=e.target.getAttribute&&e.target.getAttribute('data-k'); if(!k) return;
+      var bk=allBooks().filter(function(x){ return bookKey(x)===k; })[0]; if(!bk) return; if(!confirm('Clear the reservation for "'+bk.title+'"?')) return;
+      clearRes(bk,false); d.remove(); openResList(); });
+  }
+  document.addEventListener('click',function(e){
+    var t=e.target; if(!t||!t.closest) return;
+    var el=t.closest('.resPub,.resSet,.resGo,.resClear'); if(!el) return;
+    var b=filteredBooks[parseInt(el.getAttribute('data-idx'),10)]; if(!b) return;
+    if(el.classList.contains('resPub')) openReserve(parseInt(el.getAttribute('data-idx'),10));
+    else if(el.classList.contains('resSet')) reserveForm(b);
+    else if(el.classList.contains('resGo')) clearRes(b,true);
+    else if(el.classList.contains('resClear')){ if(confirm('Clear the reservation for "'+b.title+'"?')) clearRes(b,false); }
+  });
+  var _or=window.openReserve;
+  window.openReserve=function(idx){ var b=filteredBooks[idx]; _or(idx); try{ if(b && statusOf(b)==='Available') document.getElementById('rnotes').value='Please hold this book for me. I will pick it up on: '; }catch(e){} };
+
+  /* ---- paste a screenshot as the cover (admin) ---- */
+  var hov=-1;
+  document.addEventListener('mouseover',function(e){ var c=e.target.closest&&e.target.closest('.card'); if(c){ var el=c.querySelector('[data-idx]'); if(el) hov=parseInt(el.getAttribute('data-idx'),10); } });
+  document.addEventListener('paste',function(e){
+    if(!admin()) return; var t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return;
+    var items=(e.clipboardData&&e.clipboardData.items)||[], f=null;
+    for(var i=0;i<items.length;i++){ if(items[i].type&&items[i].type.indexOf('image')===0){ f=items[i].getAsFile(); break; } }
+    if(!f) return; e.preventDefault();
+    var b=filteredBooks[hov]; if(!b){ tst('Hover your mouse over the book first, then press Ctrl+V'); return; }
+    if(!confirm('Use the pasted picture as the cover for "'+b.title+'"?')) return;
+    var url=URL.createObjectURL(f), im=new Image();
+    im.onload=function(){
+      var sc=Math.min(1,320/im.naturalWidth), w=Math.round(im.naturalWidth*sc), h=Math.round(im.naturalHeight*sc);
+      var cv=document.createElement('canvas'); cv.width=w; cv.height=h; var cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,w,h); cx.drawImage(im,0,0,w,h); URL.revokeObjectURL(url);
+      var data=cv.toDataURL('image/jpeg',0.8), k=bookKey(b);
+      sbGetAll().then(function(s){
+        if(!s){ tst('\u26a0\ufe0f Could not reach the database. Try again.'); return; }
+        var cur=(s.customCovers&&typeof s.customCovers==='object')?s.customCovers:{}; cur[k]=data;
+        return sbSet('customCovers',cur).then(function(ok){
+          if(!ok){ tst('\u26a0\ufe0f Could not save the cover. Are you signed in as admin?'); return; }
+          return sbGetAll().then(function(){ render(); tst('\u2705 Cover saved for '+b.title); });
+        });
+      });
+    };
+    im.onerror=function(){ tst('\u26a0\ufe0f Could not read that picture.'); };
+    im.src=url;
+  });
+  try{ render(); }catch(e){ console.log(e); }
 })();
 </script>
 </body>

@@ -362,7 +362,7 @@
     var t=document.createElement('div'); t.textContent='This website was created by Personal Virtual Support'; var q=document.createElement('div'); q.textContent='Need a website or a virtual assistant?'; q.style.cssText='font-weight:400;font-size:13px;opacity:.9;margin-top:2px'; t.appendChild(q); t.style.cssText='font-size:14px;font-weight:700;line-height:1.3;text-align:center';
     var a=document.createElement('a'); a.href='https://personalvirtualsupport.com'; a.target='_blank'; a.rel='noopener'; a.textContent='Visit Personal Virtual Support';
     a.style.cssText='display:inline-block;padding:7px 18px;border-radius:999px;background:'+col+';color:#2a1810;text-decoration:none;font-weight:800;font-size:14px';
-    d.appendChild(t); d.appendChild(a); document.body.appendChild(d); document.body.style.paddingBottom='100px';
+    var lg=document.createElement('a'); lg.href='https://personalvirtualsupport.com'; lg.target='_blank'; lg.rel='noopener'; var im=document.createElement('img'); im.src='https://personalvirtualsupport.com/personal_virtual_support_logo_light.svg'; im.alt='Personal Virtual Support'; im.style.cssText='height:40px;width:auto;display:block'; lg.appendChild(im); d.appendChild(lg); d.appendChild(t); d.appendChild(a); document.body.appendChild(d); document.body.style.paddingBottom='100px';
   }
   if(document.body) init(); else document.addEventListener('DOMContentLoaded',init);
 })();

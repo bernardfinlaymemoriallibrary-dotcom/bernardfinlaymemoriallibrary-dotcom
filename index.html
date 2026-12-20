@@ -405,6 +405,9 @@ hr.div{border:none;border-top:1px solid var(--warm);margin:40px 0}
 }
 
 .cover-source{display:none !important}
+
+/* phone: menu bar scrolls sideways instead of widening the page */
+@media(max-width:800px){.nav-inner{overflow-x:auto;scrollbar-width:none}.nav-inner::-webkit-scrollbar{display:none}.nav-btn{flex-shrink:0}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 </head>

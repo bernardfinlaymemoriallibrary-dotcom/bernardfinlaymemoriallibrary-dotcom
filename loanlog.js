@@ -141,3 +141,38 @@
   }
   setTimeout(function(){try{load();}catch(e){}},1500);
 })();
+
+/* Auto-reserve: when a visitor submits the Reserve form, add them to the reserve list and mark the book Reserved (if on the shelf). */
+(function(){
+  function val(id){var e=document.getElementById(id);return e?String(e.value||'').trim():'';}
+  function norm(s){return String(s||'').toLowerCase().replace(/\s+/g,' ').trim();}
+  function findBook(title,author){
+    var L=allBooks(),t=norm(title),a=norm(author);
+    for(var i=0;i<L.length;i++){ if(norm(L[i].title)===t&&(!a||norm(L[i].author)===a)) return L[i]; }
+    return null;
+  }
+  async function mark(name,title,author){
+    var b=findBook(title,author); if(!b) return;
+    var key=bookKey(b);
+    var all=await sbGetAll(); var cur=all.bf_reservations;
+    if(typeof cur==='string'){try{cur=JSON.parse(cur);}catch(e){cur={};}}
+    cur=cur||{};
+    if(cur[key]) return;
+    cur[key]={date:new Date().toISOString().slice(0,10),name:name,title:b.title,author:b.author,pickup:''};
+    await sbSet('bf_reservations',cur);
+    if(statusOf(b)==='Available') setBookStatus(b,'Reserved');
+  }
+  function wire(){
+    if(typeof sendRequestEmail!=='function'||window.__autoReserveWired) return;
+    window.__autoReserveWired=true;
+    var orig=window.sendRequestEmail;
+    window.sendRequestEmail=function(){
+      var n=val('rname'),e=val('remail'),t=val('rtitle'),a=val('rauthor');
+      var ok=n&&t&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+      var r=orig.apply(this,arguments);
+      if(ok){ try{ mark(n,t,a).catch(function(){}); }catch(x){} }
+      return r;
+    };
+  }
+  setTimeout(wire,1500);
+})();

@@ -3519,5 +3519,26 @@ showAdminTab = function(tabId) {
   try{ render(); }catch(e){ console.log(e); }
 })();
 </script>
+<script>
+/* Newsletter send through Make */
+(function(){
+  var NEWS_HOOK='https://hook.eu1.make.com/d4ids626ankmrcl4ibw6l0fssth3xl4v';
+  window.nlSendEmail=function(){
+    var selected=getNlBooks().filter(function(b){ return b.selected; });
+    if(!selected.length){ alert('Please select at least one book to include.'); return; }
+    var subject=((document.getElementById('nlSubject')||{}).value||'').trim()||'New Books at the Bernard Finlay Memorial Library';
+    var body=nlBuildBody();
+    if(!confirm('Send this newsletter to EVERYONE on the library mailing list?\n\nSubject: '+subject+'\n\nThis cannot be undone.')) return;
+    var btn=document.getElementById('nlSendBtn'), st=document.getElementById('nlSendStatus');
+    var fd=new FormData(); fd.append('subject',subject); fd.append('body',body);
+    if(btn){ btn.disabled=true; btn.textContent='Sending...'; }
+    fetch(NEWS_HOOK,{method:'POST',body:fd,mode:'no-cors'}).then(function(){
+      if(st) st.innerHTML='<span style="color:var(--green)">\u2713 Handed to the mailing system. It goes to everyone on the subscriber list in the Library loans log sheet (Subscribers tab). I cannot see delivery from here, so check the library Gmail Sent folder.</span>';
+    }).catch(function(){
+      if(st) st.innerHTML='<span style="color:#b00020">\u26a0 Could not reach the mailing system. Nothing was sent.</span>';
+    }).then(function(){ if(btn){ btn.disabled=false; btn.textContent='\ud83d\udce7 Send Newsletter'; } });
+  };
+})();
+</script>
 <script src="loanlog.js"></script></body>
 </html>

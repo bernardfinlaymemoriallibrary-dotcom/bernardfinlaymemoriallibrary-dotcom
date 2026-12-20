@@ -266,3 +266,86 @@
   }
   if(document.body) init(); else document.addEventListener('DOMContentLoaded',init);
 })();
+
+
+/* Stats: counts visits, page views and button clicks into the store (key stats). Shown in Admin > Stats. Admin visits and bots are not counted. */
+(function(){
+  if(window.__statsWired) return; window.__statsWired=true;
+  var pend={v:0,pv:{},c:{}}, timer=null;
+  function today(){ return new Date(Date.now()+2*3600*1000).toISOString().slice(0,10); }
+  function skip(){
+    try{
+      if(window.__statsForce) return false;
+      if(navigator.webdriver) return true;
+      if(/bot|crawl|spider|preview|headless/i.test(navigator.userAgent)) return true;
+      if(typeof isAdmin==='function'&&isAdmin()) return true;
+    }catch(e){}
+    return false;
+  }
+  function bump(kind,name){
+    if(skip()) return;
+    if(kind==='v') pend.v++; else pend[kind][name]=(pend[kind][name]||0)+1;
+    if(!timer) timer=setTimeout(flush,6000);
+  }
+  async function flush(){
+    timer=null; var p=pend; pend={v:0,pv:{},c:{}};
+    if(!p.v&&!Object.keys(p.pv).length&&!Object.keys(p.c).length) return;
+    try{
+      var all=await sbGetAll(); var s=all.stats;
+      if(typeof s==='string'){try{s=JSON.parse(s);}catch(e){s=null;}}
+      s=(s&&typeof s==='object')?s:{}; s.days=s.days||{};
+      var d=today(); var r=s.days[d]=s.days[d]||{v:0,pv:{},c:{}};
+      r.v=(r.v||0)+p.v; r.pv=r.pv||{}; r.c=r.c||{};
+      Object.keys(p.pv).forEach(function(k){r.pv[k]=(r.pv[k]||0)+p.pv[k];});
+      Object.keys(p.c).forEach(function(k){r.c[k]=(r.c[k]||0)+p.c[k];});
+      var keys=Object.keys(s.days).sort(); while(keys.length>90){ delete s.days[keys.shift()]; }
+      await sbSet('stats',s);
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'&&timer){ clearTimeout(timer); flush(); } });
+  function hookPages(){
+    if(typeof showPage!=='function'){ return setTimeout(hookPages,800); }
+    var o=window.showPage;
+    window.showPage=function(n){ try{ if(n!=='admin') bump('pv',String(n)); }catch(e){} return o.apply(this,arguments); };
+    try{ var k='bf_vday', t=today(); if(localStorage.getItem(k)!==t){ localStorage.setItem(k,t); bump('v'); } }catch(e){ bump('v'); }
+    bump('pv','books');
+  }
+  document.addEventListener('click',function(ev){
+    var el=ev.target&&ev.target.closest?ev.target.closest('a,button'):null; if(!el) return;
+    var t=(el.textContent||'').trim(), oc=el.getAttribute('onclick')||'', h=el.getAttribute('href')||'', n=null;
+    if(/^tel:/i.test(h)) n='Phone number tapped';
+    else if(/^mailto:/i.test(h)) n='Email link tapped';
+    else if(/wa\.me|whatsapp/i.test(h)) n='WhatsApp link tapped';
+    else if(/openReserve/.test(oc)) n='Reserve button on a book';
+    else if(/Submit Reservation/.test(t)) n='Reserve form: submit pressed';
+    else if(/Submit Request/.test(t)) n='New book request: submit pressed';
+    else if(/Sign Me Up/.test(t)) n='Newsletter: sign-up pressed';
+    if(n) bump('c',n);
+  },true);
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function sum(days,f){var t=0;days.forEach(function(d){t+=f(d)||0;});return t;}
+  function top(days,field){var m={};days.forEach(function(d){var o=d[field]||{};Object.keys(o).forEach(function(k){m[k]=(m[k]||0)+o[k];});});return Object.keys(m).sort(function(a,b){return m[b]-m[a];}).map(function(k){return [k,m[k]];});}
+  function tbl(rows,head){ if(!rows.length) return '<p class="smallnote">Nothing yet.</p>'; return '<table style="width:100%;border-collapse:collapse;font-size:14px">'+(head?'<tr>'+head.map(function(h){return '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">'+h+'</th>';}).join('')+'</tr>':'')+rows.map(function(r){return '<tr>'+r.map(function(c){return '<td style="padding:4px 6px;border-bottom:1px solid #eee">'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+'</table>'; }
+  async function render(){
+    var p=document.getElementById('tab-stats'); if(!p) return;
+    p.innerHTML='<div class="asec"><h3>Stats</h3><p class="smallnote">Loading...</p></div>';
+    var s={}; try{ var a=await sbGetAll(); s=a.stats; if(typeof s==='string') s=JSON.parse(s); }catch(e){}
+    var days=(s&&s.days)?s.days:{}; var keys=Object.keys(days).sort().reverse();
+    var all=keys.map(function(k){return days[k];}), w=all.slice(0,7), m=all.slice(0,30);
+    var h='<div class="asec"><h3>Stats</h3><p class="smallnote" style="margin-bottom:10px">Counted on your own site. A visit is one person opening the site once a day. Your own admin visits and bots are not counted. Numbers can run slightly high or low.</p>';
+    h+=tbl([['Last 7 days',sum(w,function(d){return d.v;}),sum(w,function(d){return sum(Object.values(d.pv||{}),function(x){return x;});})],['Last 30 days',sum(m,function(d){return d.v;}),sum(m,function(d){return sum(Object.values(d.pv||{}),function(x){return x;});})],['Everything saved',sum(all,function(d){return d.v;}),sum(all,function(d){return sum(Object.values(d.pv||{}),function(x){return x;});})]],['','Visits','Pages opened']);
+    h+='<h4 style="margin:16px 0 6px">Last 14 days</h4>'+tbl(keys.slice(0,14).map(function(k){var d=days[k];return [k,d.v||0,sum(Object.values(d.pv||{}),function(x){return x;})];}),['Date','Visits','Pages opened']);
+    h+='<h4 style="margin:16px 0 6px">Pages people open (last 30 days)</h4>'+tbl(top(m,'pv'),['Page','Times']);
+    h+='<h4 style="margin:16px 0 6px">Button clicks (last 30 days)</h4>'+tbl(top(m,'c'),['What','Times']);
+    h+='<div style="margin-top:12px"><button type="button" class="btn" id="st_refresh">Refresh</button></div></div>';
+    p.innerHTML=h; document.getElementById('st_refresh').onclick=render;
+  }
+  function addTab(){
+    var bar=document.querySelector('.admin-tabs'), sec=document.getElementById('adminPanelSection');
+    if(!bar||!sec) return setTimeout(addTab,1000);
+    if(document.getElementById('tab-stats')) return;
+    var b=document.createElement('button'); b.className='atab'; b.textContent='Stats'; b.setAttribute('onclick',"showAdminTab('tab-stats')"); b.addEventListener('click',render); bar.appendChild(b);
+    var p=document.createElement('div'); p.className='atab-panel'; p.id='tab-stats'; sec.appendChild(p);
+  }
+  setTimeout(hookPages,1500); setTimeout(addTab,1500);
+})();

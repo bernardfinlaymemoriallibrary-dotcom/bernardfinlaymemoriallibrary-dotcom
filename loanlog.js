@@ -472,7 +472,7 @@
     var books=allBooks();
     [].slice.call(document.querySelectorAll('#catGrid .catTile')).forEach(function(t,ti){
       if(t.classList.contains('hasPics')) return;
-      var cat=t.getAttribute('data-cat'), urls=[], seen={};
+      var cat=t.getAttribute('data-cat'), urls=[], seen={}; if(cat==='Holocaust') return;
       var pool=shuffle(books.filter(function(b){ return cat==='__all'||b.category===cat; }));
       for(var i=0;i<pool.length&&urls.length<4;i++){ var u=map[pool[i].title+'|||'+pool[i].author]; if(u&&!seen[u]){seen[u]=1;urls.push(u);} }
       if(!urls.length) return;

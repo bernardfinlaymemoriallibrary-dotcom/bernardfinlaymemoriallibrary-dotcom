@@ -2162,7 +2162,7 @@ function render(){
     html+='</div>';
     html+='<div class="book-actions">';
     html+=(isAdmin()&&avail?'<button class="bbtn borrowBtn" data-idx="'+idx+'">Borrow</button>':'');
-    html+=(!avail?'<button class="bbtn reserveBtn" data-idx="'+idx+'">Reserve</button>':'');
+    html+=((!avail||!isAdmin())?'<button class="bbtn reserveBtn" data-idx="'+idx+'">Reserve</button>':'');
     html+=(isAdmin()?'<button class="bbtn returnBtn" data-idx="'+idx+'" '+(avail?'disabled':'')+'>Return</button>':'');
     html+='</div>';
     html+='</div>';
@@ -3451,7 +3451,7 @@ showAdminTab = function(tabId) {
         var pub=box.querySelector('.reserveBtn'); if(pub) pub.remove();
         if(a){ add('resGo','Picked up \u2192 Borrow'); add('resClear','Clear reservation'); }
       } else if(s==='Available'){
-        add('resPub','Reserve');
+        if(!box.querySelector('.reserveBtn')) add('resPub','Reserve');
         if(a) add('resSet','Hold for\u2026');
       }
     });

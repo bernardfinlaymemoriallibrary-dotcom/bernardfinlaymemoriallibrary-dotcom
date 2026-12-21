@@ -9,7 +9,7 @@
 
   function buildRows() {
     return allBooks().map(function (b) {
-      return [b.title || '', b.author || '', b.category || '', statusOf(b)];
+return { values: [b.title || '', b.author || '', b.category || '', statusOf(b)] };
     });
   }
 

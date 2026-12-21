@@ -495,6 +495,16 @@
     if(!land||!document.getElementById('catGrid')) return setTimeout(start,400);
     document.addEventListener('click',function(e){ var el=e.target&&e.target.closest?e.target.closest('button,label,[onclick]'):null; if(!el) return; var t=(el.className||'')+' '+(el.textContent||''); if(/coverDel|coverUp|Remove cover|Remove photo|Replace cover|Cover/i.test(t)) dirty=true; },true); document.addEventListener('paste',function(){ dirty=true; },true); new MutationObserver(function(){ if(dirty){ map=null; dirty=false; } window.__catHarvests=(window.__catHarvests||0)+(map?0:1); harvest(decorate); decorate(); }).observe(land,{childList:true});
     setTimeout(function(){ harvest(decorate); },800);
+    /* When the live catalogue arrives (it knows about removed books the page's built-in copy does not), rebuild the shelf slideshows so they only show books we still have. */
+    var lastSig=null;
+    function sig(){ try{ return getDeleted().length+':'+getCust().length; }catch(e){ return ''; } }
+    setInterval(function(){
+      var s=sig(); if(lastSig===null){ lastSig=s; return; }
+      if(s!==lastSig){ lastSig=s;
+        [].slice.call(document.querySelectorAll('#catGrid .catTile')).forEach(function(t){ var p=t.querySelector('.catPics'); if(p) p.remove(); t.classList.remove('hasPics'); });
+        map=null; harvest(decorate);
+      }
+    },1000);
   }
   start();
 })();

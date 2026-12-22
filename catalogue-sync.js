@@ -47,3 +47,6 @@ return { values: [b.title || '', b.author || '', b.category || '', statusOf(b)] 
     console.log('[catalogue] setup failed', e);
   }
 })();
+
+// Load the short book descriptions shown under each book.
+(function(){var s=document.createElement('script');s.src='descriptions.js?v=1';document.body.appendChild(s);})();

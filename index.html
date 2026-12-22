@@ -1884,11 +1884,94 @@ var _libSeeded = true; // pre-loaded from admin browser; will auto-push to Sheet
 
 // Save one piece of library state to Supabase. Surfaces a warning if it fails,
 // so a failed save is never silent (the old cause of "removals came back").
+// Safe saving: a page sends only what IT changed, applied on top of the newest copy in the
+// database, so an old tab or another device can no longer wipe newer changes.
+var _syncBase = {}, _syncPend = {}, _syncChain = Promise.resolve(), _syncLoaded = false;
+var _syncPublic = ['customBooks','deletedKeys','statuses','comingSoon','forSale'];
+function _clone(x){ return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+function _keyed(name, v){
+  var m = new Map();
+  if (Array.isArray(v)) {
+    var byTitle = (name === 'customBooks' || name === 'forSale' || name === 'comingSoon'), seen = {};
+    v.forEach(function(it){
+      var id = typeof it === 'string' ? it
+             : it && it.id ? 'id:' + it.id
+             : byTitle && it ? (it.title || '') + '|||' + (it.author || '')
+             : JSON.stringify(it);
+      seen[id] = (seen[id] || 0) + 1;
+      m.set(id + '#' + seen[id], it);
+    });
+  } else {
+    Object.keys(v || {}).forEach(function(k){ m.set(k, v[k]); });
+  }
+  return m;
+}
+function safeSave(name, mine, base, after){
+  var was = _keyed(name, base), now = _keyed(name, mine), change = { set: [], del: [] };
+  now.forEach(function(v, k){ if (!was.has(k) || JSON.stringify(was.get(k)) !== JSON.stringify(v)) change.set.push([k, v]); });
+  was.forEach(function(v, k){ if (!now.has(k)) change.del.push(k); });
+  var pend = _syncPend[name] || (_syncPend[name] = []);
+  pend.push(change);
+  var run = _syncChain.then(function(){
+    if (!pend.length) return true;
+    return sbGetAll().then(function(store){
+      var isPrivate = name === 'cheshbon' || !!PRIVATE_KEYS[name];
+      if (store === null || (isPrivate && !store._authed)) {
+        showToast('⚠️ Not saved yet. Check your internet and that you are signed in.');
+        return false;
+      }
+      var batch = pend.slice(), value = mine, latest = store[name];
+      if (latest !== undefined && latest !== null) {
+        var m = _keyed(name, latest);
+        batch.forEach(function(c){
+          c.del.forEach(function(k){ m.delete(k); });
+          c.set.forEach(function(p){ m.set(p[0], p[1]); });
+        });
+        if (Array.isArray(mine)) value = Array.from(m.values());
+        else { value = {}; m.forEach(function(v, k){ value[k] = v; }); }
+      }
+      return sbSet(name, value).then(function(ok){
+        if (!ok) { showToast('⚠️ Could not save to the database. Check your internet and try again.'); return false; }
+        pend.splice(0, batch.length);
+        if (!pend.length && after) after(value);
+        return true;
+      });
+    });
+  }).catch(function(e){ console.log('[save]', name, e); return false; });
+  _syncChain = run;
+  return run;
+}
+// Show this page the merged result, including anything changed elsewhere.
+function _adopt(key, value, mine){
+  _syncBase[key] = _clone(value);
+  if (_syncPublic.indexOf(key) >= 0) _libState[key] = _clone(value);
+  else {
+    if (key === 'cheshbon') _cheshCache = _clone(value);
+    var lk = key === 'cheshbon' ? CHESH_KEY : PRIVATE_KEYS[key];
+    try{ localStorage.setItem(lk, JSON.stringify(value)); }catch(e){}
+  }
+  if (JSON.stringify(value) === JSON.stringify(mine)) return;
+  [updStats, updTabs, render, renderSaleBooks, renderComingBooks].forEach(function(f){ try{ f(); }catch(e){} });
+}
+// Remember what this page started from, so we know what it changed.
+function _syncStart(store){
+  _syncPublic.forEach(function(k){ _syncBase[k] = _clone(store[k] != null ? store[k] : _libState[k]); });
+  if (store._authed) {
+    _syncBase.cheshbon = _clone(store.cheshbon != null ? store.cheshbon : []);
+    Object.keys(PRIVATE_KEYS).forEach(function(name){
+      var v = store[name];
+      if (v == null) { try{ v = JSON.parse(localStorage.getItem(PRIVATE_KEYS[name])); }catch(e){} }
+      if (v != null) _syncBase[name] = _clone(v);
+    });
+  }
+  _syncLoaded = true;
+}
 function _saveSheetState(key, data) {
   if (!_sbReady()) return;
-  sbSet(key, data).then(function(ok){
-    if(!ok) showToast('⚠️ Could not save to the database. Check your internet and try again.');
-  });
+  if (!_syncLoaded) { showToast('⚠️ Still loading. Reload the page and try that again.'); return; }
+  var mine = _clone(data), base = _syncBase[key];
+  _syncBase[key] = mine;
+  safeSave(key, mine, base, function(value){ _adopt(key, value, mine); });
 }
 
 // Called on page load — shows books instantly, then loads the live copy from Supabase.
@@ -1909,6 +1992,8 @@ function loadLibraryState() {
       else { updStats(); updTabs(); render(); renderSaleBooks(); renderComingBooks(); }
       return;
     }
+
+    _syncStart(store);
 
     var hasCatalog = Array.isArray(store.customBooks) || Array.isArray(store.deletedKeys) ||
                      (store.statuses && typeof store.statuses === 'object');
@@ -3366,7 +3451,7 @@ showAdminTab = function(tabId) {
 /* Library features: reservations, sorting, author list, paste-a-cover */
 (function(){
   if(window.__libFeat) return; window.__libFeat=true;
-  var SORT='author', RES={};
+  var SORT='author', RES={}, RESBASE={};
   try{ RES=JSON.parse(localStorage.getItem('bf_res')||'{}')||{}; }catch(e){ RES={}; }
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function sur(n){ var p=(n||'').trim().split(' '); return p[p.length-1].toLowerCase(); }
@@ -3392,12 +3477,13 @@ showAdminTab = function(tabId) {
   var _gal=window.sbGetAll;
   if(typeof _gal==='function'){
     window.sbGetAll=function(){ return _gal.apply(this,arguments).then(function(st){
-      if(st && st.bf_reservations && typeof st.bf_reservations==='object'){ RES=st.bf_reservations; try{ localStorage.setItem('bf_res',JSON.stringify(RES)); }catch(e){} }
+      if(st && st.bf_reservations && typeof st.bf_reservations==='object'){ RES=st.bf_reservations; RESBASE=_clone(RES); try{ localStorage.setItem('bf_res',JSON.stringify(RES)); }catch(e){} }
       return st; }); };
   }
   function saveRes(){
     try{ localStorage.setItem('bf_res',JSON.stringify(RES)); }catch(e){}
-    return sbSet('bf_reservations',RES).then(function(ok){ if(!ok) tst('\u26a0\ufe0f Could not save the reservation. Are you signed in as admin?'); return ok; });
+    var mine=_clone(RES), base=RESBASE; RESBASE=mine;
+    return safeSave('bf_reservations',mine,base,function(v){ RES=v; RESBASE=_clone(v); }).then(function(ok){ if(!ok) tst('\u26a0\ufe0f Could not save the reservation. Are you signed in as admin?'); return ok; });
   }
 
   /* ---- styles ---- */

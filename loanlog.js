@@ -1,39 +1,34 @@
-/* Library loans log: sends each borrow and return to Make.com, which adds a row to the "Library loans log" Google Sheet. Never blocks or breaks the site if it fails. */
+/* Loans: send each borrow and return ONCE (the site's own sendToBackend), with the member's email filled in.
+   Replaces ONLY the first block of loanlog.js ("Library loans log"). Keep everything after it. */
 (function(){
-  var HOOK = 'https://hook.eu1.make.com/gwc56vf3gpty4gxfhmwfi0x5mb1ab5um';
-  function post(o){
-    try{
-      var p = new URLSearchParams(o);
-      fetch(HOOK, {method:'POST', mode:'no-cors', keepalive:true, headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:p.toString()}).catch(function(){});
-    }catch(e){}
-  }
   function memberEmail(name){
     try{
-      var n=String(name||'').trim().toLowerCase(); if(!n||typeof getMembers!=='function')return '';
-      var list=getMembers()||[];
-      for(var k=0;k<list.length;k++){var m=list[k]; if(m&&String(m.name||'').trim().toLowerCase()===n){var e=String(m.email||'').trim(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)?e:'';}}
+      var n = String(name||'').trim().toLowerCase();
+      if(!n || typeof getMembers !== 'function') return '';
+      var list = getMembers() || [];
+      for(var k=0;k<list.length;k++){
+        var m = list[k];
+        if(m && String(m.name||'').trim().toLowerCase() === n){
+          var e = String(m.email||'').trim();
+          if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return e;
+        }
+      }
     }catch(e){}
     return '';
   }
-  function addDays(iso, n){
-    try{ var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0,10); }catch(e){ return ''; }
-  }
-  var _add = window.addBorrowLogEntry;
-  if (typeof _add === 'function') {
-    window.addBorrowLogEntry = function(name, title, author, category, date){
-      var r = _add.apply(this, arguments);
-      post({action:'borrow', member:name||'', email:memberEmail(name), phone:'', title:title||'', author:author||'', date_borrowed:date||'', due_date:addDays(date, 14), returned_date:''});
-      return r;
+  function wrap(){
+    var send = window.sendToBackend;
+    if(typeof send !== 'function' || send.__withEmail) return;
+    var wrapped = function(p){
+      if(p && (p.action==='borrow' || p.action==='return') && !p.borrowerEmail && !p.email){
+        p.borrowerEmail = memberEmail(p.borrowerName || p.name);
+      }
+      return send.apply(this, arguments);
     };
+    wrapped.__withEmail = true;
+    window.sendToBackend = wrapped;
   }
-  var _ret = window.updateBorrowLogReturn;
-  if (typeof _ret === 'function') {
-    window.updateBorrowLogReturn = function(title, name, date){
-      var r = _ret.apply(this, arguments);
-      post({action:'return', member:name||'', email:'', phone:'', title:title||'', author:'', date_borrowed:'', due_date:'', returned_date:date||''});
-      return r;
-    };
-  }
+  if(document.readyState === 'complete') wrap(); else window.addEventListener('load', wrap);
 })();
 
 /* Owes & credit: separate list of who owes the library money or has credit. Never touches the Cheshbon total. Stored under its own key in the database. */

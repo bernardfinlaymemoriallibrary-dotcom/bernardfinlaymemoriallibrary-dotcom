@@ -460,7 +460,29 @@ hr.div{border:none;border-top:1px solid var(--warm);margin:40px 0}
       <div class="hero-fee">
         <div class="hero-fee-title">No membership fee</div>
         <div class="hero-fee-body">Hebrew books ₪1 · English books ₪5 · per 2 weeks</div>
-        <div class="hero-fee-body">Pay by cash or bank transfer. Ask us for bank details.</div>
+        <div class="hero-fee-body">Pay by cash or bank transfer.</div>
+        <button type="button" id="bdOpen" style="margin-top:10px;padding:10px 18px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;font:600 15px inherit;font-family:inherit;cursor:pointer">Get bank details</button>
+        <form id="bdForm" novalidate style="display:none;margin-top:10px">
+          <label for="bdEmail" style="display:block;color:#fff;font-size:14px;margin-bottom:6px">Your email address</label>
+          <input id="bdEmail" type="email" autocomplete="email" required style="box-sizing:border-box;width:100%;max-width:320px;padding:10px;border-radius:8px;border:1px solid #ccc;font-size:16px;background:#fff;color:#222">
+          <button type="submit" id="bdSend" style="margin-top:8px;padding:10px 18px;border:0;border-radius:8px;background:#fff;color:#222;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer">Send</button>
+        </form>
+        <div id="bdMsg" role="status" style="color:#fff;font-size:14px;margin-top:8px"></div>
+        <script>
+        (function(){
+          var open=document.getElementById('bdOpen'),form=document.getElementById('bdForm'),input=document.getElementById('bdEmail'),send=document.getElementById('bdSend'),msg=document.getElementById('bdMsg');
+          open.onclick=function(){open.style.display='none';form.style.display='block';input.focus();};
+          form.onsubmit=function(e){
+            e.preventDefault();
+            var v=input.value.trim();
+            if(!/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(v)){msg.textContent='Please enter a valid email address.';return;}
+            send.disabled=true;msg.textContent='Sending...';
+            fetch('https://hook.eu1.make.com/9letrysmkdhicy6ao9yi6lr5lxcxptgj',{method:'POST',mode:'no-cors',body:new URLSearchParams({email:v})}).then(function(){
+              form.style.display='none';msg.textContent='Thank you. The email should arrive in a few minutes. Please check your spam folder too.';
+            }).catch(function(){send.disabled=false;msg.textContent='Sorry, that did not send. Please try again.';});
+          };
+        })();
+        </script>
       </div>
     </div>
   </div>

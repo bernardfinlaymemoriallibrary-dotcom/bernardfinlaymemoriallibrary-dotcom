@@ -428,7 +428,7 @@
 /* Category box slideshow: each shelf box fades through a few real covers from that shelf. */
 (function(){
   if(window.__catPicsWired) return; window.__catPicsWired=true;
-  var map=null, busy=false, timers=[], dirty=false;
+  var timers=[];
   function tabs(){ return [].slice.call(document.querySelectorAll('#ct .ctab')); }
   function lab(b){ return b.textContent.trim().replace(/\s*\d+$/,'').trim(); }
   function css(){
@@ -446,60 +446,49 @@
     +'.catTile.gold.hasPics .catN,.catTile.gold.hasPics .catC{color:#fff}';
     document.head.appendChild(s);
   }
-  function harvest(cb){
-    if(map) return cb();
-    if(busy) return; busy=true;
-    var ts=tabs(), all=null, active=document.querySelector('#ct .active');
-    ts.forEach(function(b){ if(lab(b)==='All') all=b; });
-    var need=all&&all!==active; if(need) all.click();
-    setTimeout(function(){
-      var m={}; [].slice.call(document.querySelectorAll('#grid .cw[data-key]')).forEach(function(w){
-        var im=w.querySelector('img'); var u=im&&(im.getAttribute('src')||''); if(u&&u.indexOf('data:')!==0) m[w.getAttribute('data-key')]=u;
-      });
-      if(need&&active) active.click();
-      map=m; busy=false; cb();
-    },900);
-  }
+  /* Use exactly the cover each book card shows, including covers removed or uploaded by the admin. */
+  function coverUrl(b){ var c=window.coverForBook(b); return c&&c.img&&c.img.indexOf('data:image/svg')!==0?c.img:''; }
   function shuffle(a){ for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;} return a; }
   function decorate(){
-    if(!map) return; css();
-    timers.forEach(clearInterval); timers=[];
+    css();
     var books=allBooks();
     [].slice.call(document.querySelectorAll('#catGrid .catTile')).forEach(function(t,ti){
       if(t.classList.contains('hasPics')) return;
       var cat=t.getAttribute('data-cat'), urls=[], seen={}; var onlyKey=(cat==='Holocaust')?'Angel of Orphans':null;
       var pool=shuffle(books.filter(function(b){ return cat==='__all'||b.category===cat; }));
-      if(onlyKey) pool=pool.filter(function(x){return x.title.indexOf(onlyKey)===0;}); for(var i=0;i<pool.length&&urls.length<4;i++){ var u=map[pool[i].title+'|||'+pool[i].author]; if(u&&!seen[u]){seen[u]=1;urls.push(u);} }
+      if(onlyKey) pool=pool.filter(function(x){return x.title.indexOf(onlyKey)===0;}); for(var i=0;i<pool.length&&urls.length<4;i++){ var u=coverUrl(pool[i]); if(u&&!seen[u]){seen[u]=1;urls.push(u);} }
       if(!urls.length) return;
+      clearInterval(timers[ti]);
       var box=document.createElement('div'); box.className='catPics';
-      urls.forEach(function(u,k){ var im=document.createElement('img'); im.alt=''; im.loading='lazy'; im.src=u; if(k===0) im.className='on'; box.appendChild(im); });
+      urls.forEach(function(u,k){ var im=document.createElement('img'); im.alt=''; im.loading='lazy'; im.onerror=function(){ this.removeAttribute('src'); this.style.display='none'; }; im.src=u; if(k===0) im.className='on'; box.appendChild(im); });
       t.insertBefore(box,t.firstChild); t.classList.add('hasPics');
       if(urls.length>1){
         var idx=0, imgs=[].slice.call(box.querySelectorAll('img'));
         setTimeout(function(){
-          timers.push(setInterval(function(){
+          timers[ti]=setInterval(function(){
+            if(!box.isConnected) return;
             if(document.hidden) return;
             imgs[idx].classList.remove('on'); idx=(idx+1)%imgs.length; imgs[idx].classList.add('on');
-          },3500));
+          },3500);
         }, ti*450);
       }
     });
   }
+  function sig(){ try{ return allBooks().map(coverUrl).join('|'); }catch(e){ return ''; } }
   function start(){
     var land=document.getElementById('catLanding');
     if(!land||!document.getElementById('catGrid')) return setTimeout(start,400);
-    document.addEventListener('click',function(e){ var el=e.target&&e.target.closest?e.target.closest('button,label,[onclick]'):null; if(!el) return; var t=(el.className||'')+' '+(el.textContent||''); if(/coverDel|coverUp|Remove cover|Remove photo|Replace cover|Cover/i.test(t)) dirty=true; },true); document.addEventListener('paste',function(){ dirty=true; },true); new MutationObserver(function(){ if(dirty){ map=null; dirty=false; } window.__catHarvests=(window.__catHarvests||0)+(map?0:1); harvest(decorate); decorate(); }).observe(land,{childList:true});
-    setTimeout(function(){ harvest(decorate); },800);
-    /* When the live catalogue arrives (it knows about removed books the page's built-in copy does not), rebuild the shelf slideshows so they only show books we still have. */
+    new MutationObserver(function(){ if(window.__coversReady) decorate(); }).observe(land,{childList:true});
+    /* Wait for the saved covers, then rebuild the slideshows whenever any cover or book changes. */
     var lastSig=null;
-    function sig(){ try{ return getDeleted().length+':'+getCust().length; }catch(e){ return ''; } }
     setInterval(function(){
-      var s=sig(); if(lastSig===null){ lastSig=s; return; }
+      if(!window.__coversReady) return;
+      var s=sig();
       if(s!==lastSig){ lastSig=s;
         [].slice.call(document.querySelectorAll('#catGrid .catTile')).forEach(function(t){ var p=t.querySelector('.catPics'); if(p) p.remove(); t.classList.remove('hasPics'); });
-        map=null; harvest(decorate);
       }
-    },1000);
+      decorate();
+    },1500);
   }
   start();
 })();

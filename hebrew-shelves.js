@@ -1,11 +1,11 @@
-/* Hebrew shelves: inside עברית, four picture cards (comics, children, teen, adults) with fading covers. */
+/* Hebrew shelves: inside עברית, three picture cards (comics, children, adults) with fading covers. */
 (function(){
   if(window.__hebShelvesWired) return; window.__hebShelvesWired=true;
   var HEB='עברית';
-  var SHELVES=[['comics','קומיקס','😄'],['kids','ספרי ילדים','🧸'],['teen','ספרי נוער','📘'],['adult','ספרי מבוגרים','📚']];
+  var SHELVES=[['comics','קומיקס','😄'],['kids','ספרי ילדים','🧸'],['adult','ספרי מבוגרים','📚']];
   var sub=null, box=null, timers=[];
   /* Shelves picked by the admin are saved with the book statuses, which visitors can read. */
-  function movedShelf(k){ return (_libState.statuses||{})['shelf::'+k]; }
+  function movedShelf(k){ var v=(_libState.statuses||{})['shelf::'+k]; return v==='teen'?'adult':v; }
   function saveMoved(k,v){ var o=getStatuses(); o['shelf::'+k]=v; saveStatuses(o); return _syncLoaded?_syncChain:Promise.resolve(false); }
   function picker(c,k,shelf){
     var l=c.querySelector('.hebPick');
@@ -22,7 +22,7 @@
     }
     l.querySelector('select').value=shelf;
   }
-  /* Sorted by title and author. Anything not matched goes to teen. */
+  /* Sorted by title and author. Anything not matched goes to adults. */
   function has(s,list){ for(var i=0;i<list.length;i++){ if(s.indexOf(list[i])!==-1) return true; } return false; }
   function shelfOf(b){
     var m=movedShelf(bookKey(b)); if(m) return m;
@@ -31,7 +31,7 @@
     if(has(t,['אנשים מקצה המחנה','מקום לשתים','ליקר שוקולד','פריחת חבצלת','חלון הזדמנויות'])||has(a,['לייבנשטיין','קינן','שמע'])||(a==='לאה פריד'&&!has(t,['נאן']))) return 'adult';
     if(has(a,['פוקס','דן מלך','גנז','גנץ','גוטמן','בקרמן','שאץ','אורן','ברוידא','גוֹלד','שפיגל','שוורצמן','מירי','לוזוניק','לוונשטיין','ריינר','סוכת'])
       ||has(t,['סבתא שמחה','אליהו הנביא','אלישמע ואפרים','שלום לך שבת','משלי שועלים','קל לצייר','ראשית המידע','נתי ומתי','שלומי ושלזי'])) return 'kids';
-    return 'teen';
+    return 'adult';
   }
   function books(){ return allBooks().filter(function(b){ return b.category===HEB; }); }
   function onHeb(){ var p=document.getElementById('page-books'), s=document.getElementById('sb'); return CAT===HEB && p && !p.classList.contains('cat-home') && !(s&&s.value.trim()); }

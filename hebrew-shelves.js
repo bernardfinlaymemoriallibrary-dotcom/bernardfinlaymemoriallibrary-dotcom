@@ -3,12 +3,10 @@
   if(window.__hebShelvesWired) return; window.__hebShelvesWired=true;
   var HEB='עברית';
   var SHELVES=[['comics','קומיקס','😄'],['kids','ספרי ילדים','🧸'],['teen','ספרי נוער','📘'],['adult','ספרי מבוגרים','📚']];
-  var sub=null, box=null, timers=[], moved={};
-  /* Shelves picked by the admin are saved in the database and beat the automatic sorting. */
-  function loadMoved(){ sbGetAll().then(function(o){ if(o&&o.hebShelves){ moved=Object.assign({},o.hebShelves,moved); build(); apply(); } }); }
-  function saveMoved(k,v){
-    return sbGetAll().then(function(o){ if(!o) return false; var m=Object.assign({},o.hebShelves||{}); m[k]=v; return sbSet('hebShelves',m); });
-  }
+  var sub=null, box=null, timers=[];
+  /* Shelves picked by the admin are saved with the book statuses, which visitors can read. */
+  function movedShelf(k){ return (_libState.statuses||{})['shelf::'+k]; }
+  function saveMoved(k,v){ var o=getStatuses(); o['shelf::'+k]=v; saveStatuses(o); return _syncLoaded?_syncChain:Promise.resolve(false); }
   function picker(c,k,shelf){
     var l=c.querySelector('.hebPick');
     if(!isAdmin()||!shelf){ if(l) l.remove(); return; }
@@ -17,11 +15,8 @@
       var s=document.createElement('select');
       SHELVES.forEach(function(x){ var o=document.createElement('option'); o.value=x[0]; o.textContent=x[1]; s.appendChild(o); });
       s.onchange=function(){
-        var v=s.value, had=moved[k]; moved[k]=v; apply(); build();
-        saveMoved(k,v).then(function(ok){
-          if(ok) return showToast('הועבר ✓');
-          if(had) moved[k]=had; else delete moved[k]; apply(); build(); showToast('⚠️ Not saved. Check you are signed in and try again.');
-        });
+        saveMoved(k,s.value).then(function(ok){ if(ok) showToast('הועבר ✓'); apply(); build(); });
+        apply(); build();
       };
       l.appendChild(s); c.appendChild(l);
     }
@@ -30,7 +25,7 @@
   /* Sorted by title and author. Anything not matched goes to teen. */
   function has(s,list){ for(var i=0;i<list.length;i++){ if(s.indexOf(list[i])!==-1) return true; } return false; }
   function shelfOf(b){
-    var m=moved[bookKey(b)]; if(m) return m;
+    var m=movedShelf(bookKey(b)); if(m) return m;
     var t=b.title||'', a=(b.author||'').trim();
     if(has(t,['קומיקס','שיראז','ילדי רב החובל','מסעות שלומיאלי'])||has(a,['ספרא','קומיקס'])) return 'comics';
     if(has(t,['אנשים מקצה המחנה','מקום לשתים','ליקר שוקולד','פריחת חבצלת','חלון הזדמנויות'])||has(a,['לייבנשטיין','קינן','שמע'])||(a==='לאה פריד'&&!has(t,['נאן']))) return 'adult';
@@ -91,7 +86,7 @@
   function init(){
     var page=document.getElementById('page-books'), grid=document.getElementById('grid'), ct=document.getElementById('ct');
     if(!page||!grid||!ct||!document.getElementById('catLanding')) return setTimeout(init,300);
-    css(); loadMoved();
+    css();
     box=document.createElement('div'); box.id='hebShelves'; box.style.display='none'; ct.parentNode.insertBefore(box,ct.nextSibling);
     new MutationObserver(apply).observe(grid,{childList:true});
     new MutationObserver(apply).observe(page,{attributes:true,attributeFilter:['class']});

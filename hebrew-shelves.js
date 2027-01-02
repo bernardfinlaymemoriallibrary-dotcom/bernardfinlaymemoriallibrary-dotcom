@@ -2,7 +2,7 @@
 (function(){
   if(window.__hebShelvesWired) return; window.__hebShelvesWired=true;
   var HEB='עברית';
-  var SHELVES=[['comics','קומיקס','😄'],['kids','ספרי ילדים','🧸'],['adult','ספרי מבוגרים','📚']];
+  var SHELVES=[['comics','קומיקס','😄'],['kids','ספרי ילדים','🧸'],['adult','נוער ומבוגרים','📚']];
   var sub=null, box=null, timers=[];
   /* Shelves picked by the admin are saved with the book statuses, which visitors can read. */
   function movedShelf(k){ var v=(_libState.statuses||{})['shelf::'+k]; return v==='teen'?'adult':v; }
